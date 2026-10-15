@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import path from 'node:path';
-import { config, TurboConsole } from '../../core/context';
+import { config, TurboPilot } from '../../core/context';
 import type { DryRunJson } from '../../core/turboCli';
 import { TurboWebviewPanel } from '../../core/webviewPanel';
 import { TurboWorkspace } from '../../core/types';
@@ -8,17 +8,17 @@ import { buildRunArgs, compactFlags, defaultRunOptions, optionsKey, runEnv, runL
 import { DryRunRow, HostToRunOptions, RunOptionsState, RunOptionsToHost } from './runOptionsProtocol';
 import { displayTurboCommand, runTurboTasks, turboPrefix, withDefaultsBeforePassThrough } from './runner';
 
-const STORAGE_PREFIX = 'turboConsole.runOptions:';
+const STORAGE_PREFIX = 'turboPilot.runOptions:';
 
 /** Persist options per task set (workspaceState). */
-export function saveOptions(tc: TurboConsole, options: RunOptions) {
+export function saveOptions(tc: TurboPilot, options: RunOptions) {
   const key = optionsKey(options.tasks);
   if (!key) return;
   const toSave: RunOptions = { ...options, flags: compactFlags(options.flags) };
   void tc.extension.workspaceState.update(STORAGE_PREFIX + key, toSave);
 }
 
-export function loadOptions(tc: TurboConsole, tasks: string[]): RunOptions | undefined {
+export function loadOptions(tc: TurboPilot, tasks: string[]): RunOptions | undefined {
   const key = optionsKey(tasks);
   if (!key) return undefined;
   const saved = tc.extension.workspaceState.get<RunOptions>(STORAGE_PREFIX + key);
@@ -29,11 +29,11 @@ export function loadOptions(tc: TurboConsole, tasks: string[]): RunOptions | und
  * Open the "Run Task with Options" form. `prefill` wins over remembered options for the fields it
  * sets (tasks, scope, packages); flags and pass-through args are restored from the last run.
  */
-export async function openRunOptions(tc: TurboConsole, ws: TurboWorkspace, prefill: Partial<RunOptions> = {}) {
+export async function openRunOptions(tc: TurboPilot, ws: TurboWorkspace, prefill: Partial<RunOptions> = {}) {
   const state = buildState(tc, ws, prefill);
   const title = state.options.tasks.length ? `Run ${state.options.tasks.join(', ')}` : 'Run Turbo Task';
   const [panel, created] = TurboWebviewPanel.createOrShow<RunOptionsToHost, HostToRunOptions>(tc.extension.extensionUri, {
-    viewType: 'turboConsole.runOptions',
+    viewType: 'turboPilot.runOptions',
     title,
     entry: 'runOptions',
     initialState: state,
@@ -121,7 +121,7 @@ export async function openRunOptions(tc: TurboConsole, ws: TurboWorkspace, prefi
   });
 }
 
-function buildState(tc: TurboConsole, ws: TurboWorkspace, prefill: Partial<RunOptions>): RunOptionsState {
+function buildState(tc: TurboPilot, ws: TurboWorkspace, prefill: Partial<RunOptions>): RunOptionsState {
   const tasks = prefill.tasks ?? [];
   const saved = loadOptions(tc, tasks);
   let options = defaultRunOptions(prefill);

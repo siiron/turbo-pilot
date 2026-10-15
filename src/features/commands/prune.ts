@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { packageFromArg } from '../../core/args';
 import { ROOT_PACKAGE } from '../../core/types';
 import { waitForRun } from '../cache/runWait';
@@ -9,7 +9,7 @@ import { PruneOptions, pruneArgs, validateOutDir } from './commandArgs';
 
 type OptItem = vscode.QuickPickItem & { key: 'docker' | 'production' | 'noGitignore' };
 
-export async function prune(tc: TurboConsole, arg?: unknown) {
+export async function prune(tc: TurboPilot, arg?: unknown) {
   const ws = await tc.workspace.require();
   if (!ws) return;
   const preselected = packageFromArg(ws, arg);
@@ -19,7 +19,7 @@ export async function prune(tc: TurboConsole, arg?: unknown) {
     .filter((p) => p.name !== ROOT_PACKAGE)
     .map((p) => ({ label: p.name, description: p.relativePath, picked: p.name === preselected?.name, pkgName: p.name }));
   if (!pkgItems.length) {
-    void vscode.window.showWarningMessage('Turbo Console: this workspace has no packages to prune.');
+    void vscode.window.showWarningMessage('Turbo Pilot: this workspace has no packages to prune.');
     return;
   }
   const pkgs = await vscode.window.showQuickPick(pkgItems, {

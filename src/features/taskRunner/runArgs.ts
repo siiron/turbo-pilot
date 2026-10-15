@@ -94,7 +94,7 @@ export const RUN_FLAGS: FlagSpec[] = [
     global: true,
     watch: true,
     skipInDryRun: true,
-    description: 'Use the streaming UI or the interactive terminal UI (defaults to the turboConsole.uiMode setting).',
+    description: 'Use the streaming UI or the interactive terminal UI (defaults to the turboPilot.uiMode setting).',
   },
   { name: 'summarize', type: 'boolean', section: 'common', skipInDryRun: true, description: 'Generate a JSON summary of the run in .turbo/runs.' },
   {

@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { getPackageTasks } from '../../core/workspaceLoader';
 import { TurboWorkspace } from '../../core/types';
 
@@ -7,10 +7,10 @@ import { TurboWorkspace } from '../../core/types';
  * Run `pkg#task`: through `turbo run <task> --filter=<pkg>` when turbo.json defines the task,
  * otherwise as a plain package-manager script in the package directory (turbo would refuse it).
  */
-export async function runPackageTask(tc: TurboConsole, ws: TurboWorkspace, pkgName: string, taskName: string): Promise<void> {
+export async function runPackageTask(tc: TurboPilot, ws: TurboWorkspace, pkgName: string, taskName: string): Promise<void> {
   const pkg = ws.packages.find((p) => p.name === pkgName);
   if (!pkg) {
-    void vscode.window.showWarningMessage(`Turbo Console: package "${pkgName}" not found.`);
+    void vscode.window.showWarningMessage(`Turbo Pilot: package "${pkgName}" not found.`);
     return;
   }
   const task = getPackageTasks(ws, pkg).find((t) => t.taskName === taskName);

@@ -1,4 +1,4 @@
-/* Shared base styles for all Turbo Console webviews. Uses VS Code theme variables. */
+/* Shared base styles for all Turbo Pilot webviews. Uses VS Code theme variables. */
 :root {
   --tc-gap: 12px;
   --tc-radius: 4px;

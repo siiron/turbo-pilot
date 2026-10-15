@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import path from 'node:path';
 import { packageFromArg, pickPackage, TaskNode, taskFromArg } from '../../core/args';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import type { RunRecord } from '../../core/taskRunService';
 import { PackageTask, ROOT_PACKAGE, TurboPackage, TurboWorkspace } from '../../core/types';
 import { getPackageTasks } from '../../core/workspaceLoader';
@@ -14,39 +14,39 @@ import type { RunNode } from './runsTree';
 
 type Verb = 'run' | 'watch';
 
-export function registerCommands(tc: TurboConsole, packagesTree: PackagesTreeProvider): vscode.Disposable[] {
+export function registerCommands(tc: TurboPilot, packagesTree: PackagesTreeProvider): vscode.Disposable[] {
   const cmd = (id: string, fn: (...args: any[]) => unknown) =>
     vscode.commands.registerCommand(id, async (...args: any[]) => {
       try {
         await fn(...args);
       } catch (e) {
         tc.log.error(e);
-        void vscode.window.showErrorMessage(`Turbo Console: ${e instanceof Error ? e.message : String(e)}`);
+        void vscode.window.showErrorMessage(`Turbo Pilot: ${e instanceof Error ? e.message : String(e)}`);
       }
     });
 
   return [
-    cmd('turboConsole.runTask', (arg?: unknown) => runTaskFlow(tc, 'run', arg)),
-    cmd('turboConsole.watchTask', (arg?: unknown) => runTaskFlow(tc, 'watch', arg)),
-    cmd('turboConsole.runTaskWithOptions', async (arg?: unknown) => {
+    cmd('turboPilot.runTask', (arg?: unknown) => runTaskFlow(tc, 'run', arg)),
+    cmd('turboPilot.watchTask', (arg?: unknown) => runTaskFlow(tc, 'watch', arg)),
+    cmd('turboPilot.runTaskWithOptions', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       if (ws) await openRunOptions(tc, ws, prefillFromArg(ws, arg));
     }),
-    cmd('turboConsole.runAffected', async (arg?: unknown) => {
+    cmd('turboPilot.runAffected', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       const names = typeof arg === 'string' || isTaskNode(arg) ? [taskNameOf(arg)!] : await pickTaskNames(ws, { many: true, title: 'Run affected — select task(s)' });
       if (!names?.length) return;
       const env = affectedEnv();
       await runTurboTasks(tc, ws, ['run', ...names, '--affected'], `${names.join(' ')} (affected)`, env);
-      if (!env) tc.log.info('Affected run uses turbo\'s default base (main). Set "turboConsole.affectedBase" to change it.');
+      if (!env) tc.log.info('Affected run uses turbo\'s default base (main). Set "turboPilot.affectedBase" to change it.');
     }),
-    cmd('turboConsole.runPackageTask', async (arg?: unknown) => {
+    cmd('turboPilot.runPackageTask', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       const resolved = ws && (await resolvePackageTask(ws, arg));
       if (ws && resolved) await runPackageTask(tc, ws, resolved.pkg, resolved.task);
     }),
-    cmd('turboConsole.runPackageTaskWithOptions', async (arg?: unknown) => {
+    cmd('turboPilot.runPackageTaskWithOptions', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       const resolved = ws && (await resolvePackageTask(ws, arg));
       if (!ws || !resolved) return;
@@ -62,13 +62,13 @@ export function registerCommands(tc: TurboConsole, packagesTree: PackagesTreePro
       }
       await openRunOptions(tc, ws, prefillForTask(pkg, task));
     }),
-    cmd('turboConsole.runTaskInAllPackages', async (arg?: unknown) => {
+    cmd('turboPilot.runTaskInAllPackages', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       const name = taskNameOf(arg) ?? (await pickTaskNames(ws, { title: 'Run in all packages' }))?.[0];
       if (name) await runTurboTasks(tc, ws, ['run', name], name);
     }),
-    cmd('turboConsole.runPackageWithDependents', async (arg?: unknown) => {
+    cmd('turboPilot.runPackageWithDependents', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       const resolved = ws && (await resolvePackageTask(ws, arg));
       if (!ws || !resolved) return;
@@ -78,14 +78,14 @@ export function registerCommands(tc: TurboConsole, packagesTree: PackagesTreePro
       }
       await runPackageTask(tc, ws, resolved.pkg, resolved.task, { dependents: !resolved.pkg.isRoot });
     }),
-    cmd('turboConsole.copyTaskId', async (arg?: unknown) => {
+    cmd('turboPilot.copyTaskId', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       const resolved = ws && (await resolvePackageTask(ws, arg));
       if (!resolved) return;
       await vscode.env.clipboard.writeText(resolved.task.taskId);
       void vscode.window.setStatusBarMessage(`$(copy) Copied ${resolved.task.taskId}`, 2500);
     }),
-    cmd('turboConsole.copyRunCommand', async (arg?: unknown) => {
+    cmd('turboPilot.copyRunCommand', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       const resolved = ws && (await resolvePackageTask(ws, arg));
       if (!ws || !resolved) return;
@@ -94,25 +94,25 @@ export function registerCommands(tc: TurboConsole, packagesTree: PackagesTreePro
       await vscode.env.clipboard.writeText(text);
       void vscode.window.setStatusBarMessage(`$(copy) Copied: ${text}`, 3000);
     }),
-    cmd('turboConsole.openPackageJson', async (arg?: unknown) => {
+    cmd('turboPilot.openPackageJson', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       const pkg = packageFromArg(ws, arg) ?? (await pickPackage(ws, { includeRoot: true, placeHolder: 'Open package.json of…' }));
       if (pkg) await vscode.window.showTextDocument(vscode.Uri.file(pkg.packageJsonPath));
     }),
-    cmd('turboConsole.revealInExplorer', async (arg?: unknown) => {
+    cmd('turboPilot.revealInExplorer', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       const pkg = packageFromArg(ws, arg) ?? (await pickPackage(ws, { includeRoot: true }));
       if (pkg) await vscode.commands.executeCommand('revealInExplorer', vscode.Uri.file(pkg.absPath));
     }),
-    cmd('turboConsole.goToTaskDefinition', async (arg?: unknown) => {
+    cmd('turboPilot.goToTaskDefinition', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       const resolved = ws && (await resolvePackageTask(ws, arg));
       if (ws && resolved) await goToTaskDefinition(ws, resolved.pkg, resolved.task);
     }),
-    cmd('turboConsole.togglePackagesViewMode', async () => {
-      const cfg = vscode.workspace.getConfiguration('turboConsole');
+    cmd('turboPilot.togglePackagesViewMode', async () => {
+      const cfg = vscode.workspace.getConfiguration('turboPilot');
       const next = packagesTree.viewMode === 'tree' ? 'list' : 'tree';
       const insp = cfg.inspect<string>('packagesViewMode');
       const target = insp?.workspaceValue !== undefined ? vscode.ConfigurationTarget.Workspace : vscode.ConfigurationTarget.Global;
@@ -120,22 +120,22 @@ export function registerCommands(tc: TurboConsole, packagesTree: PackagesTreePro
     }),
 
     // Running & Recent Tasks
-    cmd('turboConsole.rerunTask', async (arg?: unknown) => {
+    cmd('turboPilot.rerunTask', async (arg?: unknown) => {
       const rec = recordFromArg(tc, arg) ?? (await pickRecord(tc, 'all'));
       if (rec) await rerun(tc, rec);
     }),
-    cmd('turboConsole.stopTask', async (arg?: unknown) => {
+    cmd('turboPilot.stopTask', async (arg?: unknown) => {
       const rec = recordFromArg(tc, arg) ?? (await pickRecord(tc, 'running'));
       if (rec) tc.runs.stop(rec.id);
     }),
-    cmd('turboConsole.showTaskTerminal', async (arg?: unknown) => {
+    cmd('turboPilot.showTaskTerminal', async (arg?: unknown) => {
       const rec = recordFromArg(tc, arg) ?? (await pickRecord(tc, 'running'));
       if (!rec) return;
       const term = vscode.window.terminals.find((t) => t.name.includes(rec.label));
       if (term) term.show();
       else void vscode.window.showInformationMessage(`The terminal for "${rec.label}" is no longer open.`);
     }),
-    cmd('turboConsole.clearRecentTasks', () => tc.runs.clearFinished()),
+    cmd('turboPilot.clearRecentTasks', () => tc.runs.clearFinished()),
   ];
 }
 
@@ -143,7 +143,7 @@ export function registerCommands(tc: TurboConsole, packagesTree: PackagesTreePro
 // Run Task flow (NX Console-like: task → target → run)
 // ---------------------------------------------------------------------------------------------
 
-async function runTaskFlow(tc: TurboConsole, verb: Verb, arg: unknown) {
+async function runTaskFlow(tc: TurboPilot, verb: Verb, arg: unknown) {
   const ws = await tc.workspace.require();
   if (!ws) return;
 
@@ -183,7 +183,7 @@ async function runTaskFlow(tc: TurboConsole, verb: Verb, arg: unknown) {
   const items: Target[] = [
     { label: '$(globe) All packages', description: `turbo ${verb} ${name}`, detail: `${withScript.length} package${withScript.length === 1 ? '' : 's'} define a "${name}" script`, value: 'all' },
     { label: '$(package) Select packages…', description: '--filter', detail: 'Pick one or more packages (dependencies run first, as configured in turbo.json)', value: 'pick' },
-    { label: '$(git-compare) Affected packages', description: '--affected', detail: `Packages changed since ${vscode.workspace.getConfiguration('turboConsole').get('affectedBase') || 'main'} and their dependents`, value: 'affected' },
+    { label: '$(git-compare) Affected packages', description: '--affected', detail: `Packages changed since ${vscode.workspace.getConfiguration('turboPilot').get('affectedBase') || 'main'} and their dependents`, value: 'affected' },
     { label: '$(settings-gear) Configure flags & filters…', description: 'Run Options UI', detail: 'Open the form with every turbo flag, filters, dry run and command preview', value: 'options' },
   ];
   const target = await quickPick(items, { title: `${verb === 'watch' ? 'Watch' : 'Run'} "${name}" — target`, step: 2, totalSteps: 2, placeHolder: 'Where should the task run?' });
@@ -207,7 +207,7 @@ async function runTaskFlow(tc: TurboConsole, verb: Verb, arg: unknown) {
   }
 }
 
-async function watchPackageTask(tc: TurboConsole, ws: TurboWorkspace, pkg: TurboPackage, task: PackageTask) {
+async function watchPackageTask(tc: TurboPilot, ws: TurboWorkspace, pkg: TurboPackage, task: PackageTask) {
   if (!task.inTurboJson) {
     void vscode.window.showWarningMessage(`"${task.taskName}" is not defined in turbo.json, so it can't be run with turbo watch.`);
     return;
@@ -382,13 +382,13 @@ async function fileHasTaskKey(file: string, key: string): Promise<boolean> {
 // Runs
 // ---------------------------------------------------------------------------------------------
 
-function recordFromArg(tc: TurboConsole, arg: unknown): RunRecord | undefined {
+function recordFromArg(tc: TurboPilot, arg: unknown): RunRecord | undefined {
   const a = arg as any;
   const id: string | undefined = a?.kind === 'run' ? (a as RunNode).rec.id : typeof a?.id === 'string' ? a.id : typeof a === 'string' ? a : undefined;
   return id ? tc.runs.all.find((r) => r.id === id) : undefined;
 }
 
-async function pickRecord(tc: TurboConsole, which: 'all' | 'running'): Promise<RunRecord | undefined> {
+async function pickRecord(tc: TurboPilot, which: 'all' | 'running'): Promise<RunRecord | undefined> {
   const recs = which === 'running' ? tc.runs.running : [...tc.runs.all];
   if (!recs.length) {
     void vscode.window.showInformationMessage(which === 'running' ? 'No turbo tasks are running.' : 'No recent turbo tasks.');
@@ -405,7 +405,7 @@ async function pickRecord(tc: TurboConsole, which: 'all' | 'running'): Promise<R
   return pick?.rec;
 }
 
-async function rerun(tc: TurboConsole, rec: RunRecord) {
+async function rerun(tc: TurboPilot, rec: RunRecord) {
   const ws = await tc.workspace.get();
   if (rec.turboArgs && ws) {
     const env = rec.turboArgs.includes('--affected') ? affectedEnv() : undefined;

@@ -20,7 +20,7 @@ export interface RunOptionsState {
   commandPrefix: string[];
   /** Arguments the host appends to every run (extraRunArgs + --ui default). */
   defaultArgs: string[];
-  /** turboConsole.affectedBase setting. */
+  /** turboPilot.affectedBase setting. */
   affectedBaseSetting: string;
   /** True when options were restored from the last run of the same task(s). */
   restored: boolean;

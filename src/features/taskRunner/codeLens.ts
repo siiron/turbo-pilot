@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import path from 'node:path';
-import { config, TurboConsole } from '../../core/context';
+import { config, TurboPilot } from '../../core/context';
 import { ROOT_PACKAGE } from '../../core/types';
 import { getPackageTasks } from '../../core/workspaceLoader';
 import { findScriptKeys, findTurboTaskKeys } from './jsonLocator';
@@ -17,11 +17,11 @@ export class TurboCodeLensProvider implements vscode.CodeLensProvider, vscode.Di
   readonly onDidChangeCodeLenses = this.emitter.event;
   private readonly disposables: vscode.Disposable[] = [this.emitter];
 
-  constructor(private readonly tc: TurboConsole) {
+  constructor(private readonly tc: TurboPilot) {
     this.disposables.push(
       tc.workspace.onDidChange(() => this.emitter.fire()),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('turboConsole.enableCodeLens')) this.emitter.fire();
+        if (e.affectsConfiguration('turboPilot.enableCodeLens')) this.emitter.fire();
       }),
     );
   }
@@ -48,25 +48,25 @@ export class TurboCodeLensProvider implements vscode.CodeLensProvider, vscode.Di
             new vscode.CodeLens(range, {
               title: '$(play) Run (turbo)',
               tooltip: pkg.isRoot ? `turbo run ${id}` : `turbo run ${key.name} --filter=${pkg.name}`,
-              command: 'turboConsole.runPackageTask',
+              command: 'turboPilot.runPackageTask',
               arguments: [id],
             }),
             new vscode.CodeLens(range, {
               title: 'Run with options…',
               tooltip: 'Open the Run Options form for this task',
-              command: 'turboConsole.runPackageTaskWithOptions',
+              command: 'turboPilot.runPackageTaskWithOptions',
               arguments: [id],
             }),
           );
           if (!pkg.isRoot) {
-            lenses.push(new vscode.CodeLens(range, { title: 'Task graph', tooltip: `Show the task graph for ${id}`, command: 'turboConsole.showTaskGraphForTask', arguments: [id] }));
+            lenses.push(new vscode.CodeLens(range, { title: 'Task graph', tooltip: `Show the task graph for ${id}`, command: 'turboPilot.showTaskGraphForTask', arguments: [id] }));
           }
         } else {
           lenses.push(
             new vscode.CodeLens(range, {
               title: '$(play) Run script',
               tooltip: `Not defined in turbo.json — runs "${ws.packageManager} run ${key.name}" in ${pkg.relativePath || 'the workspace root'}`,
-              command: 'turboConsole.runPackageTask',
+              command: 'turboPilot.runPackageTask',
               arguments: [id],
             }),
           );
@@ -81,20 +81,20 @@ export class TurboCodeLensProvider implements vscode.CodeLensProvider, vscode.Di
         const range = new vscode.Range(doc.positionAt(key.offset), doc.positionAt(key.offset + key.length));
         if (key.name.includes('#')) {
           const isRoot = key.name.startsWith(`${ROOT_PACKAGE}#`);
-          lenses.push(new vscode.CodeLens(range, { title: '$(play) Run', tooltip: `turbo run ${key.name}`, command: 'turboConsole.runPackageTask', arguments: [key.name] }));
-          lenses.push(new vscode.CodeLens(range, { title: 'Run with options…', command: 'turboConsole.runTaskWithOptions', arguments: [key.name] }));
-          if (!isRoot) lenses.push(new vscode.CodeLens(range, { title: 'Task graph', command: 'turboConsole.showTaskGraphForTask', arguments: [key.name] }));
+          lenses.push(new vscode.CodeLens(range, { title: '$(play) Run', tooltip: `turbo run ${key.name}`, command: 'turboPilot.runPackageTask', arguments: [key.name] }));
+          lenses.push(new vscode.CodeLens(range, { title: 'Run with options…', command: 'turboPilot.runTaskWithOptions', arguments: [key.name] }));
+          if (!isRoot) lenses.push(new vscode.CodeLens(range, { title: 'Task graph', command: 'turboPilot.showTaskGraphForTask', arguments: [key.name] }));
         } else {
           const count = ws.packages.filter((p) => !p.isRoot && key.name in p.scripts).length;
           lenses.push(
             new vscode.CodeLens(range, {
               title: `$(run-all) Run in all packages (${count})`,
               tooltip: `turbo run ${key.name}`,
-              command: 'turboConsole.runTaskInAllPackages',
+              command: 'turboPilot.runTaskInAllPackages',
               arguments: [key.name],
             }),
-            new vscode.CodeLens(range, { title: 'Run with options…', command: 'turboConsole.runTaskWithOptions', arguments: [key.name] }),
-            new vscode.CodeLens(range, { title: 'Task graph', tooltip: `Show the task graph for "${key.name}"`, command: 'turboConsole.showTaskGraphForTask', arguments: [key.name] }),
+            new vscode.CodeLens(range, { title: 'Run with options…', command: 'turboPilot.runTaskWithOptions', arguments: [key.name] }),
+            new vscode.CodeLens(range, { title: 'Task graph', tooltip: `Show the task graph for "${key.name}"`, command: 'turboPilot.showTaskGraphForTask', arguments: [key.name] }),
           );
         }
       }

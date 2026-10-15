@@ -96,7 +96,7 @@ export async function runSingleCodemod(svc: MigrateService, nameArg?: string) {
       'Open Migrate UI',
     );
     if (pick === 'Apply') await apply(svc, ws.root, codemod, toVersion);
-    else if (pick === 'Open Migrate UI') void vscode.commands.executeCommand('turboConsole.migrate');
+    else if (pick === 'Open Migrate UI') void vscode.commands.executeCommand('turboPilot.migrate');
     return;
   }
 

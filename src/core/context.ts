@@ -5,14 +5,14 @@ import { findTurboRoots, loadWorkspace } from './workspaceLoader';
 import { TurboWorkspace } from './types';
 import { TaskRunService } from './taskRunService';
 
-export const CONFIG_SECTION = 'turboConsole';
+export const CONFIG_SECTION = 'turboPilot';
 
 export function config<T>(key: string, fallback: T): T {
   return vscode.workspace.getConfiguration(CONFIG_SECTION).get<T>(key, fallback);
 }
 
 export class Logger implements vscode.Disposable {
-  readonly channel = vscode.window.createOutputChannel('Turbo Console', { log: true });
+  readonly channel = vscode.window.createOutputChannel('Turbo Pilot', { log: true });
   info(msg: string) {
     this.channel.info(msg);
   }
@@ -81,7 +81,7 @@ export class WorkspaceService implements vscode.Disposable {
   /** Like get(), but shows an error message and returns undefined if no workspace. */
   async require(): Promise<TurboWorkspace | undefined> {
     const ws = await this.get();
-    if (!ws) vscode.window.showWarningMessage('Turbo Console: no Turborepo workspace (root turbo.json) found.');
+    if (!ws) vscode.window.showWarningMessage('Turbo Pilot: no Turborepo workspace (root turbo.json) found.');
     return ws;
   }
 
@@ -98,7 +98,7 @@ export class WorkspaceService implements vscode.Disposable {
           const found: string[] = [];
           for (const f of folders) found.push(...(await findTurboRoots(f.uri.fsPath)));
           this.roots = [...new Set(found)];
-          const remembered = this.memento.get<string>('turboConsole.activeRoot');
+          const remembered = this.memento.get<string>('turboPilot.activeRoot');
           this.activeRoot = this.roots.find((r) => r === this.activeRoot) ?? this.roots.find((r) => r === remembered) ?? this.roots[0];
         }
         this.model = this.activeRoot ? await loadWorkspace(this.activeRoot) : undefined;
@@ -109,8 +109,8 @@ export class WorkspaceService implements vscode.Disposable {
         this.log.error(e);
         this.model = undefined;
       }
-      await vscode.commands.executeCommand('setContext', 'turboConsole.hasWorkspace', !!this.model);
-      await vscode.commands.executeCommand('setContext', 'turboConsole.multipleWorkspaces', this.roots.length > 1);
+      await vscode.commands.executeCommand('setContext', 'turboPilot.hasWorkspace', !!this.model);
+      await vscode.commands.executeCommand('setContext', 'turboPilot.multipleWorkspaces', this.roots.length > 1);
       this.emitter.fire(this.model);
       return this.model;
     };
@@ -124,7 +124,7 @@ export class WorkspaceService implements vscode.Disposable {
 
   async setActiveRoot(root: string) {
     this.activeRoot = root;
-    await this.memento.update('turboConsole.activeRoot', root);
+    await this.memento.update('turboPilot.activeRoot', root);
     await this.refresh();
   }
 
@@ -135,7 +135,7 @@ export class WorkspaceService implements vscode.Disposable {
 }
 
 /** Shared services handed to every feature module. */
-export interface TurboConsole {
+export interface TurboPilot {
   extension: vscode.ExtensionContext;
   log: Logger;
   workspace: WorkspaceService;
@@ -143,14 +143,14 @@ export interface TurboConsole {
   runs: TaskRunService;
 }
 
-export function createTurboConsole(extension: vscode.ExtensionContext): TurboConsole {
+export function createTurboPilot(extension: vscode.ExtensionContext): TurboPilot {
   const log = new Logger();
   const workspace = new WorkspaceService(extension.workspaceState, log);
   const cli = new TurboCli(
     () => config('turboPath', ''),
     (m) => log.info(m),
   );
-  const tc = { extension, log, workspace, cli } as TurboConsole;
+  const tc = { extension, log, workspace, cli } as TurboPilot;
   tc.runs = new TaskRunService(tc);
   extension.subscriptions.push(log, workspace, tc.runs);
   return tc;

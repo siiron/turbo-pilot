@@ -798,7 +798,7 @@ function renderWorkspaceForm(): HTMLElement {
         depType,
       ),
       depList,
-      h('div', { class: 'hint' }, 'turbo asks "Add workspace dependencies?" in the terminal — answer No; Turbo Console adds the packages selected here once the workspace is created.'),
+      h('div', { class: 'hint' }, 'turbo asks "Add workspace dependencies?" in the terminal — answer No; Turbo Pilot adds the packages selected here once the workspace is created.'),
     ),
     h(
       'details',

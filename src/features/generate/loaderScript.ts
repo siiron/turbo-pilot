@@ -46,7 +46,7 @@ function makeStub() {
       if (p === 'then') return undefined;
       if (p === Symbol.toPrimitive) return () => '';
       if (p === 'toString' || p === 'valueOf') return () => '';
-      if (p === '__turboConsoleStub') return true;
+      if (p === '__turboPilotStub') return true;
       return stub;
     },
     apply() {
@@ -90,7 +90,7 @@ async function evaluate(v) {
 
 function serChoice(c, index) {
   if (c === null || c === undefined) return null;
-  if (typeof c === 'function' || (typeof c === 'object' && (c.type === 'separator' || c.__turboConsoleStub))) {
+  if (typeof c === 'function' || (typeof c === 'object' && (c.type === 'separator' || c.__turboPilotStub))) {
     return { name: (c && typeof c.line === 'string' && c.line.trim()) || '', value: null, valueType: 'other', separator: true, index };
   }
   if (typeof c !== 'object') return { name: String(c), value: c, valueType: valueType(c), index };

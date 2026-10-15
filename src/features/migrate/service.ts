@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { CodemodInfo, FALLBACK_CODEMODS, mergeCatalog, TurboVersions } from './codemodCatalog';
 import { CodemodToolkit, fetchTurboVersions } from './codemodToolkit';
 
@@ -57,7 +57,7 @@ export class MigrateService implements vscode.Disposable {
   private versionsCache: { at: number; value: Promise<TurboVersions> } | undefined;
   private readonly disposables: vscode.Disposable[] = [];
 
-  constructor(readonly tc: TurboConsole) {
+  constructor(readonly tc: TurboPilot) {
     const storageDir = tc.extension.globalStorageUri.fsPath;
     fs.mkdirSync(storageDir, { recursive: true });
     this.toolkit = new CodemodToolkit({ storageDir, log: (m) => tc.log.info(m) });

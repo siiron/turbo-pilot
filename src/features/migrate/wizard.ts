@@ -48,7 +48,7 @@ import type {
 import { WIZARD_STEPS } from './protocol';
 import type { MigrateService } from './service';
 
-const STATE_KEY = 'turboConsole.migrate.wizards';
+const STATE_KEY = 'turboPilot.migrate.wizards';
 const MAX_LOG_LINES = 800;
 
 function stepIndex(step: WizardStep) {
@@ -78,7 +78,7 @@ export class MigrateWizard {
       return existing;
     }
     const [panel] = TurboWebviewPanel.createOrShow<WebviewMessage, HostMessage>(svc.tc.extension.extensionUri, {
-      viewType: 'turboConsole.migrate',
+      viewType: 'turboPilot.migrate',
       title: 'Migrate Turborepo',
       entry: 'migrate',
       key: ws.root,

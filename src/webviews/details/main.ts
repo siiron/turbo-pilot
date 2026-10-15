@@ -111,7 +111,7 @@ function header(m: PackageDetailsModel) {
     h(
       'div',
       { class: 'pd-actions' },
-      !isRoot(m) ? btn('View in graph', () => executeCommand('turboConsole.focusPackageInGraph', m.name), { icon: 'type-hierarchy' }) : null,
+      !isRoot(m) ? btn('View in graph', () => executeCommand('turboPilot.focusPackageInGraph', m.name), { icon: 'type-hierarchy' }) : null,
       cacheButton(),
     ),
   );
@@ -220,8 +220,8 @@ function taskCard(m: PackageDetailsModel, t: DetailsTask) {
       'span',
       { class: 'pd-btns' },
       t.command || t.inTurboJson ? iconBtn('play', `Run ${taskRef(m, t.name)}`, () => send({ type: 'run', task: t.name })) : null,
-      t.inTurboJson ? iconBtn('settings-gear', 'Run with options…', () => executeCommand('turboConsole.runPackageTaskWithOptions', taskRef(m, t.name))) : null,
-      t.inTurboJson ? iconBtn('git-merge', 'Show task graph', () => executeCommand('turboConsole.showTaskGraphForTask', taskRef(m, t.name))) : null,
+      t.inTurboJson ? iconBtn('settings-gear', 'Run with options…', () => executeCommand('turboPilot.runPackageTaskWithOptions', taskRef(m, t.name))) : null,
+      t.inTurboJson ? iconBtn('git-merge', 'Show task graph', () => executeCommand('turboPilot.showTaskGraphForTask', taskRef(m, t.name))) : null,
     ),
   );
 
@@ -258,7 +258,7 @@ function taskCard(m: PackageDetailsModel, t: DetailsTask) {
 
 function dependsOnChip(m: PackageDetailsModel, d: DependsOnRef) {
   if (d.kind === 'topological')
-    return chip(d.raw, { icon: 'arrow-up', title: d.description + ' (click: task graph)', onclick: () => executeCommand('turboConsole.showTaskGraphForTask', taskRef(m, d.task)) });
+    return chip(d.raw, { icon: 'arrow-up', title: d.description + ' (click: task graph)', onclick: () => executeCommand('turboPilot.showTaskGraphForTask', taskRef(m, d.task)) });
   if (d.kind === 'same')
     return chip(d.raw, {
       icon: 'arrow-right',
@@ -272,7 +272,7 @@ function dependsOnChip(m: PackageDetailsModel, d: DependsOnRef) {
         setTimeout(() => el.classList.remove('flash'), 1200);
       },
     });
-  return chip(d.raw, { icon: 'package', title: d.description + ' (click: open package details)', onclick: () => executeCommand('turboConsole.showPackageDetails', d.package) });
+  return chip(d.raw, { icon: 'package', title: d.description + ' (click: open package details)', onclick: () => executeCommand('turboPilot.showPackageDetails', d.package) });
 }
 
 function chips(values: string[] | undefined, empty: string | HTMLElement) {
@@ -382,14 +382,14 @@ function cacheBlock(m: PackageDetailsModel, info: GraphTask) {
 function depRow(name: string, sub: string, range: string | undefined, type: string | undefined) {
   return h(
     'div',
-    { class: 'pd-dep', title: `Open details for ${name}`, onclick: () => executeCommand('turboConsole.showPackageDetails', name) },
+    { class: 'pd-dep', title: `Open details for ${name}`, onclick: () => executeCommand('turboPilot.showPackageDetails', name) },
     icon('package'),
     h('span', { class: 'name' }, name),
     h('span', { class: 'path' }, sub),
     h('span', { class: 'spacer' }),
     type && type !== 'dependencies' ? h('span', { class: 'pd-type' }, type) : null,
     range ? h('code', { class: 'range' }, range) : null,
-    iconBtn('type-hierarchy', 'Focus in graph', () => executeCommand('turboConsole.focusPackageInGraph', name)),
+    iconBtn('type-hierarchy', 'Focus in graph', () => executeCommand('turboPilot.focusPackageInGraph', name)),
   );
 }
 

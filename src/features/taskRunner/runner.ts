@@ -1,17 +1,17 @@
 import * as vscode from 'vscode';
 import path from 'node:path';
-import { config, TurboConsole } from '../../core/context';
+import { config, TurboPilot } from '../../core/context';
 import type { RunRecord } from '../../core/taskRunService';
 import { PackageTask, TurboPackage, TurboWorkspace } from '../../core/types';
 import { displayCommand, packageTaskInvocation, TaskInvocation, turboDisplayPrefix } from './runArgs';
 
-/** Env for affected runs, from the `turboConsole.affectedBase` setting. */
+/** Env for affected runs, from the `turboPilot.affectedBase` setting. */
 export function affectedEnv(base = config('affectedBase', '')): Record<string, string> | undefined {
   return base.trim() ? { TURBO_SCM_BASE: base.trim() } : undefined;
 }
 
 /** Prefix shown to users / copied to the clipboard (e.g. `npx turbo`). */
-export function turboPrefix(tc: TurboConsole, ws: TurboWorkspace): string[] {
+export function turboPrefix(tc: TurboPilot, ws: TurboWorkspace): string[] {
   const inv = tc.cli.resolve(ws.root, ws.packageManager);
   const local = inv.command.includes(`${path.sep}node_modules${path.sep}`);
   if (local || inv.prefixArgs.length) return turboDisplayPrefix(ws.packageManager, true);
@@ -19,7 +19,7 @@ export function turboPrefix(tc: TurboConsole, ws: TurboWorkspace): string[] {
 }
 
 /** Command line string a user could paste into a terminal at the repo root. */
-export function displayTurboCommand(tc: TurboConsole, ws: TurboWorkspace, args: string[], env?: Record<string, string>): string {
+export function displayTurboCommand(tc: TurboPilot, ws: TurboWorkspace, args: string[], env?: Record<string, string>): string {
   const envPrefix = env ? Object.entries(env).map(([k, v]) => `${k}=${v} `).join('') : '';
   return envPrefix + displayCommand([...turboPrefix(tc, ws), ...args]);
 }
@@ -28,7 +28,7 @@ export function invocationFor(ws: TurboWorkspace, pkg: TurboPackage, task: Packa
   return packageTaskInvocation(pkg, task, ws.packageManager, mode);
 }
 
-export function displayInvocation(tc: TurboConsole, ws: TurboWorkspace, inv: TaskInvocation): string {
+export function displayInvocation(tc: TurboPilot, ws: TurboWorkspace, inv: TaskInvocation): string {
   if (inv.kind === 'turbo') return displayTurboCommand(tc, ws, inv.args);
   const rel = path.relative(ws.root, inv.cwd).split(path.sep).join('/');
   return `${rel ? `cd ${displayCommand([rel])} && ` : ''}${displayCommand([inv.command, ...inv.args])}`;
@@ -36,7 +36,7 @@ export function displayInvocation(tc: TurboConsole, ws: TurboWorkspace, inv: Tas
 
 /** Run a single package task (via turbo when defined in turbo.json, else as a package script). */
 export async function runPackageTask(
-  tc: TurboConsole,
+  tc: TurboPilot,
   ws: TurboWorkspace,
   pkg: TurboPackage,
   task: PackageTask,
@@ -55,7 +55,7 @@ export async function runPackageTask(
  * Apply the run defaults (extraRunArgs, --ui) *before* any `--` pass-through separator, so they
  * are not forwarded to the task scripts.
  */
-export function withDefaultsBeforePassThrough(tc: TurboConsole, args: string[]): string[] {
+export function withDefaultsBeforePassThrough(tc: TurboPilot, args: string[]): string[] {
   const idx = args.indexOf('--');
   if (idx < 0) return tc.runs.withRunDefaults(args);
   return [...tc.runs.withRunDefaults(args.slice(0, idx)), ...args.slice(idx)];
@@ -63,7 +63,7 @@ export function withDefaultsBeforePassThrough(tc: TurboConsole, args: string[]):
 
 /** `turbo run|watch …` with a readable label (defaults applied before `--`). */
 export function runTurboTasks(
-  tc: TurboConsole,
+  tc: TurboPilot,
   ws: TurboWorkspace,
   args: string[],
   label: string,

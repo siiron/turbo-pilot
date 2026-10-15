@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 
-export const READONLY_SCHEME = 'turbo-console';
+export const READONLY_SCHEME = 'turbo-pilot';
 
 /**
  * Read-only virtual documents (cleaned task logs, `turbo info` output, …).

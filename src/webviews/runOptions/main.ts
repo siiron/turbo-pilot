@@ -198,7 +198,7 @@ function renderPackages() {
         { class: 'tc-field' },
         h('label', null, 'Base ref (TURBO_SCM_BASE)'),
         base,
-        h('span', { class: 'hint' }, 'Only packages changed between this ref and HEAD (plus their dependents) run. Defaults to the ', h('code', null, 'turboConsole.affectedBase'), ' setting, or ', h('code', null, 'main'), '.'),
+        h('span', { class: 'hint' }, 'Only packages changed between this ref and HEAD (plus their dependents) run. Defaults to the ', h('code', null, 'turboPilot.affectedBase'), ' setting, or ', h('code', null, 'main'), '.'),
       ),
     );
   } else {
@@ -509,7 +509,7 @@ function renderPreview() {
     h('span', { class: 'ro-bin' }, st.commandPrefix.join(' ')),
     ' ',
     displayCommand(main),
-    defaults.length ? h('span', { class: 'ro-defaults', title: 'Added from settings (turboConsole.uiMode / extraRunArgs)' }, ' ' + displayCommand(defaults)) : null,
+    defaults.length ? h('span', { class: 'ro-defaults', title: 'Added from settings (turboPilot.uiMode / extraRunArgs)' }, ' ' + displayCommand(defaults)) : null,
     pass.length ? ' ' + displayCommand(pass) : null,
   );
   const valid = opts.tasks.filter(Boolean).length > 0;

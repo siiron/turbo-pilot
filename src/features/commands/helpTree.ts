@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 
-export const EXTENSION_ID = 'rsiikaluoma.turbo-console';
+export const EXTENSION_ID = 'siiron.turbo-pilot';
 
 export const DOC_LINKS: Array<{ label: string; url: string; icon: string }> = [
   { label: 'Turborepo Documentation', url: 'https://turborepo.com/docs', icon: 'book' },
@@ -25,7 +25,7 @@ export class HelpProvider implements vscode.TreeDataProvider<Node>, vscode.Dispo
   private turboVersion: { root: string; version?: string; error?: boolean } | undefined;
   private loading: Promise<void> | undefined;
 
-  constructor(private readonly tc: TurboConsole) {}
+  constructor(private readonly tc: TurboPilot) {}
 
   refresh() {
     this.turboVersion = undefined;
@@ -69,12 +69,12 @@ export class HelpProvider implements vscode.TreeDataProvider<Node>, vscode.Dispo
             description: turboDesc,
             tooltip: ws ? `turbo ${tv?.version ?? '?'}${ws.turboVersionRange ? ` (package.json: ${ws.turboVersionRange})` : ''}\nClick for \`turbo info\`.` : 'No Turborepo workspace detected',
             icon: !ws || tv?.error ? 'warning' : !tv ? 'loading~spin' : 'versions',
-            command: ws ? { command: 'turboConsole.info', title: 'Turbo Info' } : undefined,
+            command: ws ? { command: 'turboPilot.info', title: 'Turbo Info' } : undefined,
           },
           {
             kind: 'item',
             id: 'about:ext',
-            label: 'Turbo Console',
+            label: 'Turbo Pilot',
             description: ext ? `v${ext}` : undefined,
             tooltip: 'Open the extension page',
             icon: 'extensions',
@@ -105,20 +105,20 @@ export class HelpProvider implements vscode.TreeDataProvider<Node>, vscode.Dispo
             id: 'fb:output',
             label: 'Show Output Log',
             icon: 'output',
-            command: { command: 'turboConsole.showOutput', title: 'Show Output' },
+            command: { command: 'turboPilot.showOutput', title: 'Show Output' },
           },
           {
             kind: 'item',
             id: 'fb:issue',
             label: 'Report an Issue',
             icon: 'report',
-            command: { command: 'turboConsole.help.reportIssue', title: 'Report Issue' },
+            command: { command: 'turboPilot.help.reportIssue', title: 'Report Issue' },
           },
           {
             kind: 'item',
             id: 'fb:shortcuts',
             label: 'All Turbo Commands',
-            tooltip: 'Show all Turbo Console commands in the Command Palette',
+            tooltip: 'Show all Turbo Pilot commands in the Command Palette',
             icon: 'list-selection',
             command: { command: 'workbench.action.quickOpen', title: 'Commands', arguments: ['>Turbo: '] },
           },

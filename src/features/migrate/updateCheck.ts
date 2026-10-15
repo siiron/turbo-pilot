@@ -5,8 +5,8 @@ import { detectLegacyConfig, isNewer, normalizeVersion, releaseNotesUrl } from '
 import { readDeclaredTurbo, readInstalledTurboVersion } from './codemodToolkit';
 import type { MigrateService } from './service';
 
-const DISMISSED_VERSION_KEY = 'turboConsole.migrate.dismissedVersion';
-const LEGACY_DISMISSED_KEY = 'turboConsole.migrate.legacyDismissed';
+const DISMISSED_VERSION_KEY = 'turboPilot.migrate.dismissedVersion';
+const LEGACY_DISMISSED_KEY = 'turboPilot.migrate.legacyDismissed';
 const DELAY_MS = 8_000;
 
 /**

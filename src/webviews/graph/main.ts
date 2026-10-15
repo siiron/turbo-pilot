@@ -359,7 +359,7 @@ function renderOverlay() {
     content = overlayContent('loading', 'Loading workspace…', '', [], true);
   } else if (graph === null) {
     content = overlayContent('warning', 'No Turborepo workspace', 'Open a folder with a root turbo.json to see its package and task graphs.', [
-      btn('Refresh', () => executeCommand('turboConsole.refresh'), false, 'refresh'),
+      btn('Refresh', () => executeCommand('turboPilot.refresh'), false, 'refresh'),
     ]);
   } else if (ui.mode === 'packages') {
     if (cy.nodes().empty() && ui.showAffected && affected.status === 'ok' && !affected.value.length)
@@ -460,7 +460,7 @@ function packageSidebar(): HTMLElement[] {
             'div',
             { class: 'gv-buttons' },
             btn('Retry', () => showAffected(true), true, 'refresh'),
-            btn('Configure base', () => executeCommand('workbench.action.openSettings', 'turboConsole.affectedBase'), true, 'settings-gear'),
+            btn('Configure base', () => executeCommand('workbench.action.openSettings', 'turboPilot.affectedBase'), true, 'settings-gear'),
           ),
         )
       : null;
@@ -601,7 +601,7 @@ function renderPackageList() {
           'span',
           { class: 'actions' },
           toolButton('target', 'Focus', () => setFocus(p.name)),
-          toolButton('info', 'Package details', () => executeCommand('turboConsole.showPackageDetails', p.name)),
+          toolButton('info', 'Package details', () => executeCommand('turboPilot.showPackageDetails', p.name)),
         ),
       );
       row.querySelectorAll('.actions button').forEach((b) => b.addEventListener('click', (e) => e.stopPropagation()));
@@ -807,7 +807,7 @@ function packageDetails(p: GraphPackage): HTMLElement[] {
       h(
         'div',
         { class: 'gv-buttons', style: { marginTop: '0' } },
-        btn('Details', () => executeCommand('turboConsole.showPackageDetails', p.name), false, 'info'),
+        btn('Details', () => executeCommand('turboPilot.showPackageDetails', p.name), false, 'info'),
         btn('package.json', () => post({ type: 'openFile', path: p.packageJsonPath }), true, 'go-to-file'),
         p.kind !== 'root' ? btn(ui.focus?.name === p.name ? 'Unfocus' : 'Focus', () => setFocus(ui.focus?.name === p.name ? undefined : p.name), true, 'target') : null,
       ),
@@ -859,7 +859,7 @@ function taskDetails(t: GraphTask): HTMLElement[] {
         { class: 'gv-buttons', style: { marginTop: '0' } },
         t.command ? btn('Run this task', () => send({ type: 'runTask', package: t.package, task: t.task }), false, 'play') : null,
         t.logFile ? btn('Log', () => send({ type: 'openLog', path: t.logFile! }), true, 'output') : null,
-        pkg ? btn('Package', () => executeCommand('turboConsole.showPackageDetails', t.package), true, 'info') : null,
+        pkg ? btn('Package', () => executeCommand('turboPilot.showPackageDetails', t.package), true, 'info') : null,
       ),
       h('h4', null, 'Command'),
       t.command ? h('pre', null, t.command) : h('div', { class: 'gv-empty-inline' }, 'No script in package.json — turbo skips this task.'),

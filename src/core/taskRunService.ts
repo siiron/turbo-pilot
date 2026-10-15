@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from './context';
+import type { TurboPilot } from './context';
 import { config } from './context';
 import { toCommandLine } from './process';
 import { TurboWorkspace } from './types';
@@ -28,14 +28,14 @@ export interface RunTurboOptions {
   label?: string;
   /** Override cwd (defaults to workspace root). */
   cwd?: string;
-  /** Do not append turboConsole.extraRunArgs / --ui (for non-`run` subcommands). */
+  /** Do not append turboPilot.extraRunArgs / --ui (for non-`run` subcommands). */
   raw?: boolean;
   /** Reveal the terminal (default: always). */
   reveal?: vscode.TaskRevealKind;
   env?: Record<string, string>;
 }
 
-const STORAGE_KEY = 'turboConsole.recentRuns';
+const STORAGE_KEY = 'turboPilot.recentRuns';
 
 /**
  * Runs turbo (or other) commands as VS Code tasks in the integrated terminal and
@@ -48,13 +48,13 @@ export class TaskRunService implements vscode.Disposable {
   readonly onDidChange = this.emitter.event;
   private readonly disposables: vscode.Disposable[] = [this.emitter];
 
-  constructor(private readonly tc: TurboConsole) {
+  constructor(private readonly tc: TurboPilot) {
     this.records = (tc.extension.workspaceState.get<RunRecord[]>(STORAGE_KEY) ?? []).map((r) =>
       r.status === 'running' ? { ...r, status: 'stopped' as RunStatus } : r,
     );
     this.disposables.push(
       vscode.tasks.onDidEndTaskProcess((e) => {
-        const id = (e.execution.task.definition as any).turboConsoleRunId as string | undefined;
+        const id = (e.execution.task.definition as any).turboPilotRunId as string | undefined;
         if (!id) return;
         const rec = this.records.find((r) => r.id === id);
         if (rec && rec.status === 'running') {
@@ -66,7 +66,7 @@ export class TaskRunService implements vscode.Disposable {
         }
       }),
       vscode.tasks.onDidEndTask((e) => {
-        const id = (e.execution.task.definition as any).turboConsoleRunId as string | undefined;
+        const id = (e.execution.task.definition as any).turboPilotRunId as string | undefined;
         if (!id) return;
         const rec = this.records.find((r) => r.id === id);
         if (rec && rec.status === 'running') {
@@ -158,7 +158,7 @@ export class TaskRunService implements vscode.Disposable {
     opts: RunTurboOptions,
   ): Promise<RunRecord> {
     const rec: RunRecord = { ...partial, id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, startedAt: Date.now(), status: 'running' };
-    const definition = { type: 'turbo', task: partial.turboArgs?.join(' ') ?? partial.label, turboConsoleRunId: rec.id };
+    const definition = { type: 'turbo', task: partial.turboArgs?.join(' ') ?? partial.label, turboPilotRunId: rec.id };
     const execution = new vscode.ShellExecution(
       { value: command, quoting: vscode.ShellQuoting.Strong },
       args.map((a) => ({ value: a, quoting: vscode.ShellQuoting.Strong })),
@@ -183,7 +183,7 @@ export class TaskRunService implements vscode.Disposable {
       rec.status = 'failed';
       rec.endedAt = Date.now();
       this.tc.log.error(e);
-      vscode.window.showErrorMessage(`Turbo Console: failed to start "${rec.label}": ${e}`);
+      vscode.window.showErrorMessage(`Turbo Pilot: failed to start "${rec.label}": ${e}`);
       this.persist();
     }
     return rec;

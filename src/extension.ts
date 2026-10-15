@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import { createTurboConsole, TurboConsole } from './core/context';
+import { createTurboPilot, TurboPilot } from './core/context';
 import * as taskRunner from './features/taskRunner';
 import * as migrate from './features/migrate';
 import * as generate from './features/generate';
@@ -10,19 +10,19 @@ import * as commands from './features/commands';
 import * as language from './features/language';
 import * as ai from './features/ai';
 
-let instance: TurboConsole | undefined;
+let instance: TurboPilot | undefined;
 
 export async function activate(context: vscode.ExtensionContext) {
-  const tc = createTurboConsole(context);
+  const tc = createTurboPilot(context);
   instance = tc;
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('turboConsole.refresh', async () => {
+    vscode.commands.registerCommand('turboPilot.refresh', async () => {
       tc.cli.clearCache();
       await tc.workspace.refresh(true);
     }),
-    vscode.commands.registerCommand('turboConsole.showOutput', () => tc.log.show()),
-    vscode.commands.registerCommand('turboConsole.selectWorkspace', async () => {
+    vscode.commands.registerCommand('turboPilot.showOutput', () => tc.log.show()),
+    vscode.commands.registerCommand('turboPilot.selectWorkspace', async () => {
       await tc.workspace.get();
       const roots = tc.workspace.allRoots;
       if (!roots.length) return vscode.window.showWarningMessage('No Turborepo workspaces found.');
@@ -32,7 +32,7 @@ export async function activate(context: vscode.ExtensionContext) {
       );
       if (pick) await tc.workspace.setActiveRoot(pick.root);
     }),
-    vscode.commands.registerCommand('turboConsole.openTurboJson', async () => {
+    vscode.commands.registerCommand('turboPilot.openTurboJson', async () => {
       const ws = await tc.workspace.require();
       if (ws) await vscode.window.showTextDocument(vscode.Uri.file(ws.turboJsonPath));
     }),

@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 
 interface CommandEntry {
   label: string;
@@ -7,7 +7,7 @@ interface CommandEntry {
   icon: string;
   tooltip?: string;
   /** Only shown when the predicate returns true. */
-  when?: (tc: TurboConsole) => boolean;
+  when?: (tc: TurboPilot) => boolean;
 }
 
 interface Group {
@@ -24,11 +24,11 @@ export const COMMON_COMMAND_GROUPS: Group[] = [
     label: 'Run',
     icon: 'play',
     entries: [
-      { label: 'Run Task…', command: 'turboConsole.runTask', icon: 'play', tooltip: 'turbo run <task> — pick a task and packages' },
-      { label: 'Run Task with Options…', command: 'turboConsole.runTaskWithOptions', icon: 'settings-gear', tooltip: 'Build a `turbo run` command with a form (filters, concurrency, cache options…)' },
-      { label: 'Run Affected…', command: 'turboConsole.runAffected', icon: 'git-compare', tooltip: 'turbo run <task> --affected' },
-      { label: 'Watch…', command: 'turboConsole.watchTask', icon: 'eye', tooltip: 'turbo watch <task>' },
-      { label: 'Run Custom Command…', command: 'turboConsole.runCustomCommand', icon: 'terminal', tooltip: 'Run any turbo command in a terminal' },
+      { label: 'Run Task…', command: 'turboPilot.runTask', icon: 'play', tooltip: 'turbo run <task> — pick a task and packages' },
+      { label: 'Run Task with Options…', command: 'turboPilot.runTaskWithOptions', icon: 'settings-gear', tooltip: 'Build a `turbo run` command with a form (filters, concurrency, cache options…)' },
+      { label: 'Run Affected…', command: 'turboPilot.runAffected', icon: 'git-compare', tooltip: 'turbo run <task> --affected' },
+      { label: 'Watch…', command: 'turboPilot.watchTask', icon: 'eye', tooltip: 'turbo watch <task>' },
+      { label: 'Run Custom Command…', command: 'turboPilot.runCustomCommand', icon: 'terminal', tooltip: 'Run any turbo command in a terminal' },
     ],
   },
   {
@@ -36,9 +36,9 @@ export const COMMON_COMMAND_GROUPS: Group[] = [
     label: 'Generate & Migrate',
     icon: 'sparkle',
     entries: [
-      { label: 'Generate…', command: 'turboConsole.generate', icon: 'new-file', tooltip: 'turbo gen — run a custom generator' },
-      { label: 'New Package / App…', command: 'turboConsole.generateWorkspace', icon: 'new-folder', tooltip: 'turbo gen workspace' },
-      { label: 'Migrate / Upgrade…', command: 'turboConsole.migrate', icon: 'arrow-up', tooltip: 'Upgrade Turborepo and run codemods (@turbo/codemod)' },
+      { label: 'Generate…', command: 'turboPilot.generate', icon: 'new-file', tooltip: 'turbo gen — run a custom generator' },
+      { label: 'New Package / App…', command: 'turboPilot.generateWorkspace', icon: 'new-folder', tooltip: 'turbo gen workspace' },
+      { label: 'Migrate / Upgrade…', command: 'turboPilot.migrate', icon: 'arrow-up', tooltip: 'Upgrade Turborepo and run codemods (@turbo/codemod)' },
     ],
   },
   {
@@ -46,9 +46,9 @@ export const COMMON_COMMAND_GROUPS: Group[] = [
     label: 'Graphs',
     icon: 'type-hierarchy',
     entries: [
-      { label: 'Package Graph', command: 'turboConsole.showPackageGraph', icon: 'type-hierarchy' },
-      { label: 'Task Graph…', command: 'turboConsole.showTaskGraph', icon: 'git-merge' },
-      { label: 'Affected Graph', command: 'turboConsole.showAffectedGraph', icon: 'git-compare' },
+      { label: 'Package Graph', command: 'turboPilot.showPackageGraph', icon: 'type-hierarchy' },
+      { label: 'Task Graph…', command: 'turboPilot.showTaskGraph', icon: 'git-merge' },
+      { label: 'Affected Graph', command: 'turboPilot.showAffectedGraph', icon: 'git-compare' },
     ],
   },
   {
@@ -56,11 +56,11 @@ export const COMMON_COMMAND_GROUPS: Group[] = [
     label: 'Workspace',
     icon: 'repo',
     entries: [
-      { label: 'Prune…', command: 'turboConsole.prune', icon: 'package', tooltip: 'turbo prune — create a pruned subset of the monorepo (e.g. for Docker)' },
-      { label: 'Turbo Info', command: 'turboConsole.info', icon: 'info', tooltip: 'turbo info — environment and version details' },
-      { label: 'Devtools', command: 'turboConsole.devtools', icon: 'browser', tooltip: 'turbo devtools — visualize the package graph in the browser' },
-      { label: 'Select Workspace…', command: 'turboConsole.selectWorkspace', icon: 'folder-library', when: (tc) => tc.workspace.allRoots.length > 1 },
-      { label: 'Show Output Log', command: 'turboConsole.showOutput', icon: 'output' },
+      { label: 'Prune…', command: 'turboPilot.prune', icon: 'package', tooltip: 'turbo prune — create a pruned subset of the monorepo (e.g. for Docker)' },
+      { label: 'Turbo Info', command: 'turboPilot.info', icon: 'info', tooltip: 'turbo info — environment and version details' },
+      { label: 'Devtools', command: 'turboPilot.devtools', icon: 'browser', tooltip: 'turbo devtools — visualize the package graph in the browser' },
+      { label: 'Select Workspace…', command: 'turboPilot.selectWorkspace', icon: 'folder-library', when: (tc) => tc.workspace.allRoots.length > 1 },
+      { label: 'Show Output Log', command: 'turboPilot.showOutput', icon: 'output' },
     ],
   },
   {
@@ -69,10 +69,10 @@ export const COMMON_COMMAND_GROUPS: Group[] = [
     icon: 'database',
     collapsed: true,
     entries: [
-      { label: 'Remote Cache: Login', command: 'turboConsole.login', icon: 'sign-in', tooltip: 'turbo login' },
-      { label: 'Remote Cache: Link Repository', command: 'turboConsole.link', icon: 'link', tooltip: 'turbo link' },
-      { label: 'Show Run Summary…', command: 'turboConsole.showRunSummary', icon: 'preview' },
-      { label: 'Clear Local Cache…', command: 'turboConsole.clearLocalCache', icon: 'trash' },
+      { label: 'Remote Cache: Login', command: 'turboPilot.login', icon: 'sign-in', tooltip: 'turbo login' },
+      { label: 'Remote Cache: Link Repository', command: 'turboPilot.link', icon: 'link', tooltip: 'turbo link' },
+      { label: 'Show Run Summary…', command: 'turboPilot.showRunSummary', icon: 'preview' },
+      { label: 'Clear Local Cache…', command: 'turboPilot.clearLocalCache', icon: 'trash' },
     ],
   },
   {
@@ -81,10 +81,10 @@ export const COMMON_COMMAND_GROUPS: Group[] = [
     icon: 'server-process',
     collapsed: true,
     entries: [
-      { label: 'Daemon Status', command: 'turboConsole.daemonStatus', icon: 'pulse' },
-      { label: 'Restart Daemon', command: 'turboConsole.daemonRestart', icon: 'debug-restart' },
-      { label: 'Stop Daemon', command: 'turboConsole.daemonStop', icon: 'debug-stop' },
-      { label: 'Clean Daemon', command: 'turboConsole.daemonClean', icon: 'clear-all' },
+      { label: 'Daemon Status', command: 'turboPilot.daemonStatus', icon: 'pulse' },
+      { label: 'Restart Daemon', command: 'turboPilot.daemonRestart', icon: 'debug-restart' },
+      { label: 'Stop Daemon', command: 'turboPilot.daemonStop', icon: 'debug-stop' },
+      { label: 'Clean Daemon', command: 'turboPilot.daemonClean', icon: 'clear-all' },
     ],
   },
 ];
@@ -95,7 +95,7 @@ export class CommonCommandsProvider implements vscode.TreeDataProvider<Node>, vs
   private readonly emitter = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.emitter.event;
 
-  constructor(private readonly tc: TurboConsole) {}
+  constructor(private readonly tc: TurboPilot) {}
 
   refresh() {
     this.emitter.fire();
@@ -122,7 +122,7 @@ export class CommonCommandsProvider implements vscode.TreeDataProvider<Node>, vs
       item.description = 'click to refresh';
       item.tooltip = 'Open a folder that contains a root turbo.json.';
       item.iconPath = new vscode.ThemeIcon('info');
-      item.command = { command: 'turboConsole.refresh', title: 'Refresh' };
+      item.command = { command: 'turboPilot.refresh', title: 'Refresh' };
       return item;
     }
     if (node.kind === 'group') {

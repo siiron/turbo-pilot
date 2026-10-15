@@ -4,7 +4,7 @@ A tiny npm-workspaces Turborepo pinned to **turbo 1.13.x** with legacy configura
 (`pipeline`, `outputMode`, `dotEnv`/`globalDotEnv`, `$ENV` entries in `dependsOn`,
 `experimentalUI`, unversioned `$schema`, a package-level `turbo.json`, no `packageManager`).
 
-Used to exercise the Turbo Console "Migrate" wizard and the `@turbo/codemod` transforms.
+Used to exercise the Turbo Pilot "Migrate" wizard and the `@turbo/codemod` transforms.
 Do not migrate this folder in place: copy it somewhere else first, e.g.
 
 ```sh

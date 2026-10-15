@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { toCommandLine } from '../../core/process';
 import type { RunRecord } from '../../core/taskRunService';
 import { formatDuration, formatRelativeTime } from './format';
@@ -9,7 +9,7 @@ export interface RunNode {
   rec: RunRecord;
 }
 
-/** "Running & Recent Tasks" view backed by {@link TurboConsole.runs}. */
+/** "Running & Recent Tasks" view backed by {@link TurboPilot.runs}. */
 export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<RunNode | undefined | void>();
   readonly onDidChangeTreeData = this.emitter.event;
@@ -17,7 +17,7 @@ export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscod
   private ticker: NodeJS.Timeout | undefined;
   view: vscode.TreeView<RunNode> | undefined;
 
-  constructor(private readonly tc: TurboConsole) {
+  constructor(private readonly tc: TurboPilot) {
     this.disposables.push(tc.runs.onDidChange(() => this.refresh()));
   }
 
@@ -84,7 +84,7 @@ export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscod
     if (rec.exitCode !== undefined) md.appendMarkdown(`\n\nExit code: \`${rec.exitCode}\``);
     item.tooltip = md;
     if (rec.status === 'running') {
-      item.command = { command: 'turboConsole.showTaskTerminal', title: 'Show Terminal', arguments: [{ kind: 'run', rec } as RunNode] };
+      item.command = { command: 'turboPilot.showTaskTerminal', title: 'Show Terminal', arguments: [{ kind: 'run', rec } as RunNode] };
     }
     return item;
   }
@@ -96,10 +96,10 @@ export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscod
 }
 
 /** Status bar item showing the number of running turbo tasks (hidden when none). */
-export function createRunsStatusBar(tc: TurboConsole): vscode.Disposable {
-  const item = vscode.window.createStatusBarItem('turboConsole.runningTasks', vscode.StatusBarAlignment.Left, 50);
+export function createRunsStatusBar(tc: TurboPilot): vscode.Disposable {
+  const item = vscode.window.createStatusBarItem('turboPilot.runningTasks', vscode.StatusBarAlignment.Left, 50);
   item.name = 'Turbo: Running Tasks';
-  item.command = 'turboConsole.tasks.focus';
+  item.command = 'turboPilot.tasks.focus';
   const update = () => {
     const running = tc.runs.running;
     if (!running.length) {

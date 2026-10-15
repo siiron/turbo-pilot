@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { config } from '../../core/context';
 import { ROOT_PACKAGE, TurboWorkspace } from '../../core/types';
 import {
@@ -124,7 +124,7 @@ function definitionSummary(def: Record<string, unknown> | undefined): string {
   return '\n\n```json\n' + (json.length > 1200 ? json.slice(0, 1200) + '\n…' : json) + '\n```';
 }
 
-export function register(tc: TurboConsole): void {
+export function register(tc: TurboPilot): void {
   const ctx = tc.extension;
   const diagnostics = vscode.languages.createDiagnosticCollection('turbo');
   ctx.subscriptions.push(diagnostics);
@@ -181,7 +181,7 @@ export function register(tc: TurboConsole): void {
     }),
     tc.workspace.onDidChange(() => analyzeWorkspace()),
     vscode.workspace.onDidChangeConfiguration((e) => {
-      if (e.affectsConfiguration('turboConsole.enableLanguageFeatures')) analyzeWorkspace();
+      if (e.affectsConfiguration('turboPilot.enableLanguageFeatures')) analyzeWorkspace();
     }),
     { dispose: () => timers.forEach((t) => clearTimeout(t)) },
   );
@@ -208,7 +208,7 @@ export function register(tc: TurboConsole): void {
                 actions.push(fix);
               }
               const migrate = new vscode.CodeAction('Open Turborepo Migrate UI…', vscode.CodeActionKind.QuickFix);
-              migrate.command = { command: 'turboConsole.migrate', title: 'Migrate' };
+              migrate.command = { command: 'turboPilot.migrate', title: 'Migrate' };
               migrate.diagnostics = [d];
               actions.push(migrate);
             } else if (d.code === 'self-dependency') {

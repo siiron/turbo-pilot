@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { config } from '../../core/context';
 import { packageFromArg, taskFromArg } from '../../core/args';
 import { getPackageTasks } from '../../core/workspaceLoader';
@@ -16,14 +16,14 @@ type Panel = TurboWebviewPanel<GraphWebviewMessage, GraphHostMessage>;
 class GraphPanelController {
   private panel: Panel | undefined;
 
-  constructor(private readonly tc: TurboConsole) {}
+  constructor(private readonly tc: TurboPilot) {}
 
   /** Open (or reveal) the single graph panel. */
   async open(): Promise<Panel | undefined> {
     const ws = await this.tc.workspace.require();
     if (!ws) return undefined;
     const [panel, created] = TurboWebviewPanel.createOrShow<GraphWebviewMessage, GraphHostMessage>(this.tc.extension.extensionUri, {
-      viewType: 'turboConsole.graph',
+      viewType: 'turboPilot.graph',
       title: 'Turbo Graph',
       entry: 'graph',
       iconPath: vscode.Uri.joinPath(this.tc.extension.extensionUri, 'media', 'turbo.svg'),
@@ -74,7 +74,7 @@ class GraphPanelController {
       case 'exportPng':
         return this.exportPng(msg.dataUrl, msg.suggestedName);
       case 'showTaskGraphPicker':
-        return void vscode.commands.executeCommand('turboConsole.showTaskGraph');
+        return void vscode.commands.executeCommand('turboPilot.showTaskGraph');
     }
   }
 
@@ -151,7 +151,7 @@ async function pickTasks(ws: TurboWorkspace, preselect: string[] = []): Promise<
     return { label: n, description: deps, picked: preselect.includes(n) };
   });
   if (!items.length) {
-    void vscode.window.showWarningMessage('Turbo Console: turbo.json defines no tasks.');
+    void vscode.window.showWarningMessage('Turbo Pilot: turbo.json defines no tasks.');
     return undefined;
   }
   const picks = await vscode.window.showQuickPick(items, { canPickMany: true, placeHolder: 'Select task(s) for the task graph' });
@@ -169,15 +169,15 @@ async function pickPackageFilter(ws: TurboWorkspace): Promise<string[] | undefin
   return pick.name ? [pick.name] : [];
 }
 
-export function register(tc: TurboConsole): void {
+export function register(tc: TurboPilot): void {
   const graph = new GraphPanelController(tc);
   const reg = (id: string, fn: (...args: any[]) => unknown) => tc.extension.subscriptions.push(vscode.commands.registerCommand(id, fn));
 
-  reg('turboConsole.showPackageGraph', async () => {
+  reg('turboPilot.showPackageGraph', async () => {
     if (await graph.open()) graph.post({ type: 'setMode', mode: 'packages' });
   });
 
-  reg('turboConsole.focusPackageInGraph', async (arg?: unknown) => {
+  reg('turboPilot.focusPackageInGraph', async (arg?: unknown) => {
     const ws = await tc.workspace.require();
     if (!ws) return;
     let pkg = packageFromArg(ws, arg);
@@ -190,7 +190,7 @@ export function register(tc: TurboConsole): void {
     if (await graph.open()) graph.post({ type: 'focus', name: pkg.name });
   });
 
-  reg('turboConsole.showTaskGraph', async (arg?: unknown) => {
+  reg('turboPilot.showTaskGraph', async (arg?: unknown) => {
     const ws = await tc.workspace.require();
     if (!ws) return;
     const preselected = typeof arg === 'string' ? [arg] : [];
@@ -201,7 +201,7 @@ export function register(tc: TurboConsole): void {
     if (await graph.open()) graph.post({ type: 'showTasks', tasks, packages });
   });
 
-  reg('turboConsole.showTaskGraphForTask', async (arg?: unknown) => {
+  reg('turboPilot.showTaskGraphForTask', async (arg?: unknown) => {
     const ws = await tc.workspace.require();
     if (!ws) return;
     let tasks: string[] | undefined;
@@ -221,11 +221,11 @@ export function register(tc: TurboConsole): void {
       tasks = [(arg as any).taskName];
       if (typeof (arg as any).packageName === 'string') packages = [(arg as any).packageName];
     }
-    if (!tasks) return vscode.commands.executeCommand('turboConsole.showTaskGraph');
+    if (!tasks) return vscode.commands.executeCommand('turboPilot.showTaskGraph');
     if (await graph.open()) graph.post({ type: 'showTasks', tasks, packages });
   });
 
-  reg('turboConsole.showAffectedGraph', async () => {
+  reg('turboPilot.showAffectedGraph', async () => {
     if (await graph.open()) graph.post({ type: 'showAffected' });
   });
 }

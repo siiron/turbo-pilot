@@ -2,7 +2,7 @@ import * as vscode from 'vscode';
 import fs from 'node:fs';
 import path from 'node:path';
 import { applyEdits, modify } from 'jsonc-parser';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { packageFromArg } from '../../core/args';
 import { spawnProcess } from '../../core/process';
 import { packageManagerInstallArgs } from '../../core/turboCli';
@@ -14,7 +14,7 @@ import { Answer, buildCustomArgs, buildWorkspaceArgs, internalDependencyVersion,
 import { generatorScaffold } from './scaffold';
 import type { DiscoveryResult, GenerateState, HostMessage, WebviewMessage, WorkspaceGenOptions, WorkspacePackageInfo } from './types';
 
-const VIEW_TYPE = 'turboConsole.generate';
+const VIEW_TYPE = 'turboPilot.generate';
 const toPosix = (p: string) => p.split(path.sep).join('/');
 
 interface OpenOptions {
@@ -30,7 +30,7 @@ class GenerateController implements vscode.Disposable {
   private select: string | undefined;
   private readonly disposables: vscode.Disposable[] = [];
 
-  constructor(private readonly tc: TurboConsole) {
+  constructor(private readonly tc: TurboPilot) {
     const watcher = vscode.workspace.createFileSystemWatcher('**/{turbo/generators/**,plopfile.*}');
     const invalidate = (uri: vscode.Uri) => {
       if (uri.fsPath.includes(`${path.sep}node_modules${path.sep}`)) return;
@@ -62,7 +62,7 @@ class GenerateController implements vscode.Disposable {
 
   private discover(ws: TurboWorkspace): Promise<DiscoveryResult> {
     if (this.discovery?.root === ws.root) return this.discovery.result;
-    const loaderPath = vscode.Uri.joinPath(this.tc.extension.globalStorageUri, 'turbo-console-gen-loader.cjs').fsPath;
+    const loaderPath = vscode.Uri.joinPath(this.tc.extension.globalStorageUri, 'turbo-pilot-gen-loader.cjs').fsPath;
     const result = (async () => {
       const node = await this.node();
       const res = await discoverGenerators({
@@ -145,7 +145,7 @@ class GenerateController implements vscode.Disposable {
         await this.postState(true);
         break;
       case 'createGenerator':
-        await vscode.commands.executeCommand('turboConsole.createGenerator');
+        await vscode.commands.executeCommand('turboPilot.createGenerator');
         break;
       case 'copyCommand':
         await vscode.env.clipboard.writeText(msg.text);
@@ -292,7 +292,7 @@ function addDependencies(pkgJsonPath: string, field: string, deps: string[], ver
   return added;
 }
 
-async function createGenerator(tc: TurboConsole, arg: unknown, controller: GenerateController) {
+async function createGenerator(tc: TurboPilot, arg: unknown, controller: GenerateController) {
   const ws = await tc.workspace.require();
   if (!ws) return;
   let target: TurboPackage | undefined = arg instanceof vscode.Uri ? findPackageForPath(ws, arg.fsPath) : packageFromArg(ws, arg);
@@ -344,12 +344,12 @@ async function createGenerator(tc: TurboConsole, arg: unknown, controller: Gener
   }
 }
 
-export function register(tc: TurboConsole): void {
+export function register(tc: TurboPilot): void {
   const controller = new GenerateController(tc);
   tc.extension.subscriptions.push(
     controller,
-    vscode.commands.registerCommand('turboConsole.generate', (arg?: unknown) => controller.open({ arg })),
-    vscode.commands.registerCommand('turboConsole.generateWorkspace', (arg?: unknown) => controller.open({ arg, select: 'workspace' })),
-    vscode.commands.registerCommand('turboConsole.createGenerator', (arg?: unknown) => createGenerator(tc, arg, controller)),
+    vscode.commands.registerCommand('turboPilot.generate', (arg?: unknown) => controller.open({ arg })),
+    vscode.commands.registerCommand('turboPilot.generateWorkspace', (arg?: unknown) => controller.open({ arg, select: 'workspace' })),
+    vscode.commands.registerCommand('turboPilot.createGenerator', (arg?: unknown) => createGenerator(tc, arg, controller)),
   );
 }

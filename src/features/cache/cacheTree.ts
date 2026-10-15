@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import path from 'node:path';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { TurboWorkspace } from '../../core/types';
 import { cacheDirs, CacheDir, dirStats, DirStats } from './localCache';
 import { describeTokenSource, detectRemoteCache, RemoteCacheStatus } from './remoteCache';
@@ -87,7 +87,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
   private readonly sections = new Map<SectionId, SectionNode>();
 
   constructor(
-    private readonly tc: TurboConsole,
+    private readonly tc: TurboPilot,
     readonly store: SummaryStore,
   ) {
     for (const id of ['remote', 'local', 'daemon', 'runs'] as SectionId[]) this.sections.set(id, { kind: 'section', id });
@@ -134,7 +134,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
             description: 'click to refresh',
             tooltip: 'Open a folder that contains a root turbo.json.',
             icon: ico('info'),
-            command: cmd('turboConsole.refresh', 'Refresh'),
+            command: cmd('turboPilot.refresh', 'Refresh'),
           },
         ];
       }
@@ -263,7 +263,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
       description: r.loggedIn ? describeTokenSource(r) : undefined,
       tooltip: tokenTip,
       icon: r.loggedIn ? ico('account', 'testing.iconPassed') : ico('account'),
-      command: r.loggedIn ? undefined : cmd('turboConsole.login', 'Log in'),
+      command: r.loggedIn ? undefined : cmd('turboPilot.login', 'Log in'),
     });
     const teamSourceText = r.teamSource === 'env' ? 'TURBO_TEAM / TURBO_TEAMID' : r.teamSource === 'repoConfig' ? '.turbo/config.json' : r.teamSource === 'turboJson' ? 'turbo.json remoteCache' : '';
     out.push({
@@ -277,7 +277,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
           : 'This repository is not linked to a remote cache team.\n\nClick to run `turbo link`.',
       ),
       icon: r.linked ? ico('link', 'testing.iconPassed') : ico('link'),
-      command: r.linked ? (r.repoConfigPath ? cmd('vscode.open', 'Open config', vscode.Uri.file(r.repoConfigPath)) : undefined) : cmd('turboConsole.link', 'Link'),
+      command: r.linked ? (r.repoConfigPath ? cmd('vscode.open', 'Open config', vscode.Uri.file(r.repoConfigPath)) : undefined) : cmd('turboPilot.link', 'Link'),
     });
     if (r.selfHosted || r.apiUrlSource !== 'default') {
       out.push({
@@ -312,11 +312,11 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
         icon: ico('symbol-variable'),
       });
     }
-    if (r.loggedIn) out.push({ kind: 'info', id: 'remote:logout', label: 'Log out', icon: ico('sign-out'), command: cmd('turboConsole.logout', 'Log out') });
-    else out.push({ kind: 'info', id: 'remote:login', label: 'Log in…', icon: ico('sign-in'), command: cmd('turboConsole.login', 'Log in') });
+    if (r.loggedIn) out.push({ kind: 'info', id: 'remote:logout', label: 'Log out', icon: ico('sign-out'), command: cmd('turboPilot.logout', 'Log out') });
+    else out.push({ kind: 'info', id: 'remote:login', label: 'Log in…', icon: ico('sign-in'), command: cmd('turboPilot.login', 'Log in') });
     if (r.linked && r.teamSource === 'repoConfig')
-      out.push({ kind: 'info', id: 'remote:unlink', label: 'Unlink repository', icon: ico('debug-disconnect'), command: cmd('turboConsole.unlink', 'Unlink') });
-    else if (!r.linked) out.push({ kind: 'info', id: 'remote:linkAction', label: 'Link repository…', icon: ico('plug'), command: cmd('turboConsole.link', 'Link') });
+      out.push({ kind: 'info', id: 'remote:unlink', label: 'Unlink repository', icon: ico('debug-disconnect'), command: cmd('turboPilot.unlink', 'Unlink') });
+    else if (!r.linked) out.push({ kind: 'info', id: 'remote:linkAction', label: 'Link repository…', icon: ico('plug'), command: cmd('turboPilot.link', 'Link') });
     out.push({
       kind: 'info',
       id: 'remote:docs',
@@ -364,7 +364,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
       });
     }
     if (this.local.some((d) => d.stats?.exists && d.stats.files > 0)) {
-      out.push({ kind: 'info', id: 'local:clear', label: 'Clear local cache…', icon: ico('trash'), command: cmd('turboConsole.clearLocalCache', 'Clear') });
+      out.push({ kind: 'info', id: 'local:clear', label: 'Clear local cache…', icon: ico('trash'), command: cmd('turboPilot.clearLocalCache', 'Clear') });
     }
     return out;
   }
@@ -400,14 +400,14 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
       description: d.running ? (d.uptimeMs !== undefined ? `up ${formatDuration(d.uptimeMs)}` : d.message) : undefined,
       tooltip: d.message ?? (d.running ? 'The turbo daemon is running.' : 'The turbo daemon is not running. It starts automatically when needed (e.g. by `turbo watch`).'),
       icon: d.running ? ico('pass', 'testing.iconPassed') : d.unknown ? ico('question') : ico('circle-outline'),
-      command: cmd('turboConsole.daemonStatus', 'Status'),
+      command: cmd('turboPilot.daemonStatus', 'Status'),
     });
     if (d.logFile) {
       out.push({ kind: 'info', id: 'daemon:log', label: 'Daemon log', description: path.basename(d.logFile), tooltip: d.logFile, icon: ico('output'), command: cmd('vscode.open', 'Open log', vscode.Uri.file(d.logFile)) });
     }
-    out.push({ kind: 'info', id: 'daemon:restart', label: d.running ? 'Restart daemon' : 'Start daemon', icon: ico('debug-restart'), command: cmd('turboConsole.daemonRestart', 'Restart') });
-    if (d.running) out.push({ kind: 'info', id: 'daemon:stop', label: 'Stop daemon', icon: ico('debug-stop'), command: cmd('turboConsole.daemonStop', 'Stop') });
-    out.push({ kind: 'info', id: 'daemon:clean', label: 'Clean daemon state', icon: ico('clear-all'), command: cmd('turboConsole.daemonClean', 'Clean') });
+    out.push({ kind: 'info', id: 'daemon:restart', label: d.running ? 'Restart daemon' : 'Start daemon', icon: ico('debug-restart'), command: cmd('turboPilot.daemonRestart', 'Restart') });
+    if (d.running) out.push({ kind: 'info', id: 'daemon:stop', label: 'Stop daemon', icon: ico('debug-stop'), command: cmd('turboPilot.daemonStop', 'Stop') });
+    out.push({ kind: 'info', id: 'daemon:clean', label: 'Clean daemon state', icon: ico('clear-all'), command: cmd('turboPilot.daemonClean', 'Clean') });
     return out;
   }
 
@@ -430,7 +430,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
           label: 'No run summaries yet',
           description: 'run with --summarize',
           tooltip: new vscode.MarkdownString(
-            'Turborepo writes a run summary to `.turbo/runs/<id>.json` when you pass `--summarize` (or set `TURBO_RUN_SUMMARY=true`).\n\nUse **Run with --summarize** below or add `--summarize` to `turboConsole.extraRunArgs`.',
+            'Turborepo writes a run summary to `.turbo/runs/<id>.json` when you pass `--summarize` (or set `TURBO_RUN_SUMMARY=true`).\n\nUse **Run with --summarize** below or add `--summarize` to `turboPilot.extraRunArgs`.',
           ),
           icon: ico('info'),
         },
@@ -439,7 +439,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
           id: 'runs:summarize',
           label: 'Run a task with --summarize…',
           icon: ico('play'),
-          command: cmd('turboConsole.cache.runWithSummarize', 'Run with --summarize'),
+          command: cmd('turboPilot.cache.runWithSummarize', 'Run with --summarize'),
         },
         {
           kind: 'info',
@@ -485,7 +485,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
     if (v.scm?.branch || v.scm?.sha) md.appendMarkdown(`$(git-branch) ${v.scm.branch ?? ''} ${v.scm.sha ? v.scm.sha.slice(0, 8) : ''}  \n`);
     if (v.turboVersion) md.appendMarkdown(`turbo ${v.turboVersion}`);
     item.tooltip = md;
-    item.command = cmd('turboConsole.showRunSummary', 'Show Run Summary', s.path);
+    item.command = cmd('turboPilot.showRunSummary', 'Show Run Summary', s.path);
     return item;
   }
 
@@ -504,7 +504,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
     if (t.error) md.appendMarkdown(`\n$(error) ${t.error.replace(/[\\`*_[\]]/g, (c) => '\\' + c)}\n`);
     md.appendMarkdown(`\n_Click to open the task log (the log reflects the latest run of this task)._`);
     item.tooltip = md;
-    item.command = cmd('turboConsole.openTaskLog', 'Open Task Log', node);
+    item.command = cmd('turboPilot.openTaskLog', 'Open Task Log', node);
     return item;
   }
 }

@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import path from 'node:path';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { TurboWebviewPanel } from '../../core/webviewPanel';
 import { diffRuns, RunDiff, RunSummaryView, timeAgo } from './summary';
 import { LoadedSummary, SummaryStore } from './summaryStore';
@@ -34,18 +34,18 @@ export function runOption(s: LoadedSummary): RunOption {
   return { path: s.path, id: v.id, label: `${v.shortCommand || v.command} — ${when}`, startTime: v.startTime };
 }
 
-export async function showRunSummaryPanel(tc: TurboConsole, store: SummaryStore, file: string) {
+export async function showRunSummaryPanel(tc: TurboPilot, store: SummaryStore, file: string) {
   let current: LoadedSummary;
   try {
     current = await store.load(file);
   } catch (e) {
-    void vscode.window.showErrorMessage(`Turbo Console: cannot read run summary ${path.basename(file)}: ${e instanceof Error ? e.message : e}`);
+    void vscode.window.showErrorMessage(`Turbo Pilot: cannot read run summary ${path.basename(file)}: ${e instanceof Error ? e.message : e}`);
     return;
   }
   const v = current.view;
   const title = `Run: ${v.taskNames.join(', ') || v.shortCommand || v.id}`;
   const [panel, created] = TurboWebviewPanel.createOrShow<RunSummaryInMsg, RunSummaryOutMsg>(tc.extension.extensionUri, {
-    viewType: 'turboConsole.runSummary',
+    viewType: 'turboPilot.runSummary',
     title,
     entry: 'runSummary',
     key: file,
@@ -70,7 +70,7 @@ export async function showRunSummaryPanel(tc: TurboConsole, store: SummaryStore,
     switch (msg.type) {
       case 'openLog': {
         const t = current.view.tasks.find((x) => x.taskId === msg.taskId);
-        if (t) await vscode.commands.executeCommand('turboConsole.openTaskLog', { logFile: t.logFile, taskId: t.taskId, directory: t.directory, task: t.task });
+        if (t) await vscode.commands.executeCommand('turboPilot.openTaskLog', { logFile: t.logFile, taskId: t.taskId, directory: t.directory, task: t.task });
         break;
       }
       case 'revealDir': {

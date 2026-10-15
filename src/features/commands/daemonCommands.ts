@@ -1,10 +1,10 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { stripAnsi } from '../../core/process';
 import { DaemonStatus, execUntilExit, parseDaemonStatus } from '../cache/daemon';
 import { formatDuration } from '../cache/summary';
 
-async function status(tc: TurboConsole): Promise<DaemonStatus | undefined> {
+async function status(tc: TurboPilot): Promise<DaemonStatus | undefined> {
   const ws = await tc.workspace.require();
   if (!ws) return;
   const res = await tc.cli.exec(ws.root, ws.packageManager, ['daemon', 'status', '--json'], { timeoutMs: 30_000 });
@@ -30,13 +30,13 @@ function cleanOutput(stdout: string, stderr: string): string {
     .join('\n');
 }
 
-export async function daemonStatus(tc: TurboConsole) {
+export async function daemonStatus(tc: TurboPilot) {
   const s = await vscode.window.withProgress(
     { location: vscode.ProgressLocation.Notification, title: 'Checking turbo daemon status…' },
     () => status(tc),
   );
   if (!s) return;
-  void vscode.commands.executeCommand('turboConsole.refreshCacheView');
+  void vscode.commands.executeCommand('turboPilot.refreshCacheView');
   const actions = s.running ? ['Restart', 'Stop', ...(s.logFile ? ['Open Log'] : [])] : ['Start'];
   const choice = await vscode.window.showInformationMessage(describe(s), ...actions);
   if (choice === 'Restart' || choice === 'Start') await daemonAction(tc, 'restart');
@@ -47,7 +47,7 @@ export async function daemonStatus(tc: TurboConsole) {
 const TITLES = { restart: 'Restarting', stop: 'Stopping', clean: 'Cleaning' } as const;
 const DONE = { restart: 'Turbo daemon restarted.', stop: 'Turbo daemon stopped.', clean: 'Turbo daemon stopped and its state was cleaned.' } as const;
 
-export async function daemonAction(tc: TurboConsole, action: 'restart' | 'stop' | 'clean') {
+export async function daemonAction(tc: TurboPilot, action: 'restart' | 'stop' | 'clean') {
   const ws = await tc.workspace.require();
   if (!ws) return;
   const inv = tc.cli.resolve(ws.root, ws.packageManager);
@@ -59,7 +59,7 @@ export async function daemonAction(tc: TurboConsole, action: 'restart' | 'stop' 
   );
   const out = cleanOutput(res.stdout, res.stderr);
   if (out) tc.log.info(out);
-  void vscode.commands.executeCommand('turboConsole.refreshCacheView');
+  void vscode.commands.executeCommand('turboPilot.refreshCacheView');
   if (res.timedOut) {
     void vscode.window.showWarningMessage(`turbo daemon ${action} did not finish within 60s.`, 'Show Output').then((c) => c && tc.log.show());
     return;

@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { packageFromArg, pickPackage } from '../../core/args';
 import { findPackageForPath, readJsonc } from '../../core/workspaceLoader';
 import { TurboPackage, TurboWorkspace } from '../../core/types';
@@ -36,7 +36,7 @@ class PackageDetailsPanel {
   private model: PackageDetailsModel | undefined;
 
   constructor(
-    private readonly tc: TurboConsole,
+    private readonly tc: TurboPilot,
     private readonly panel: Panel,
     private readonly name: string,
   ) {
@@ -140,7 +140,7 @@ async function resolvePackage(ws: TurboWorkspace, arg: unknown): Promise<TurboPa
   const fromArg = packageFromArg(ws, arg);
   if (fromArg) return fromArg;
   if (arg && typeof arg === 'string') {
-    void vscode.window.showWarningMessage(`Turbo Console: package "${arg}" not found.`);
+    void vscode.window.showWarningMessage(`Turbo Pilot: package "${arg}" not found.`);
   }
   const editor = vscode.window.activeTextEditor;
   if (!arg && editor?.document.uri.scheme === 'file') {
@@ -150,15 +150,15 @@ async function resolvePackage(ws: TurboWorkspace, arg: unknown): Promise<TurboPa
   return pickPackage(ws, { placeHolder: 'Show details for which package?', includeRoot: true });
 }
 
-export function register(tc: TurboConsole): void {
+export function register(tc: TurboPilot): void {
   tc.extension.subscriptions.push(
-    vscode.commands.registerCommand('turboConsole.showPackageDetails', async (arg?: unknown) => {
+    vscode.commands.registerCommand('turboPilot.showPackageDetails', async (arg?: unknown) => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       const pkg = await resolvePackage(ws, arg);
       if (!pkg) return;
       const [panel, created] = TurboWebviewPanel.createOrShow<DetailsWebviewMessage, DetailsHostMessage>(tc.extension.extensionUri, {
-        viewType: 'turboConsole.packageDetails',
+        viewType: 'turboPilot.packageDetails',
         key: pkg.name,
         title: pkg.name === '//' ? 'Workspace root' : pkg.name,
         entry: 'details',

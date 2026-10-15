@@ -1,4 +1,4 @@
-// Migrate wizard webview (viewType turboConsole.migrate).
+// Migrate wizard webview (viewType turboPilot.migrate).
 import { h, icon, onMessage, openExternal, post, ready } from '../shared/vscode';
 import './style.css';
 import type { ApplyLogLine, CodemodEntry, CodemodStatus, FileChange, HostMessage, StepStatus, ViewModel, WebviewMessage, WizardStep } from '../../features/migrate/protocol';

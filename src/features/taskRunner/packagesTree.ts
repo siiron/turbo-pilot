@@ -1,6 +1,6 @@
 import * as vscode from 'vscode';
 import type { PackageNode, TaskNode } from '../../core/args';
-import { config, TurboConsole } from '../../core/context';
+import { config, TurboPilot } from '../../core/context';
 import { PackageTask, ROOT_PACKAGE, TurboPackage, TurboWorkspace } from '../../core/types';
 import { getPackageTasks } from '../../core/workspaceLoader';
 import { buildFolderTree, countPackages, findFolder, FolderNode as GenericFolderNode } from './folderTree';
@@ -19,7 +19,7 @@ export class PackagesTreeProvider implements vscode.TreeDataProvider<PackagesTre
   /** Task ids ("pkg#task") currently running from the Packages view / CodeLens. */
   private running = new Set<string>();
 
-  constructor(private readonly tc: TurboConsole) {
+  constructor(private readonly tc: TurboPilot) {
     this.disposables.push(
       tc.workspace.onDidChange(() => this.refresh()),
       tc.runs.onDidChange(() => {
@@ -30,7 +30,7 @@ export class PackagesTreeProvider implements vscode.TreeDataProvider<PackagesTre
         }
       }),
       vscode.workspace.onDidChangeConfiguration((e) => {
-        if (e.affectsConfiguration('turboConsole.packagesViewMode') || e.affectsConfiguration('turboConsole.showRootTasks')) this.refresh();
+        if (e.affectsConfiguration('turboPilot.packagesViewMode') || e.affectsConfiguration('turboPilot.showRootTasks')) this.refresh();
       }),
     );
   }
@@ -158,7 +158,7 @@ export class PackagesTreeProvider implements vscode.TreeDataProvider<PackagesTre
     item.description = parts.join(' · ');
 
     item.tooltip = taskTooltip(this.tc, pkg, task);
-    item.command = { command: 'turboConsole.goToTaskDefinition', title: 'Go to Task Definition', arguments: [{ kind: 'task', pkg, task } as TaskNode] };
+    item.command = { command: 'turboPilot.goToTaskDefinition', title: 'Go to Task Definition', arguments: [{ kind: 'task', pkg, task } as TaskNode] };
     return item;
   }
 
@@ -167,7 +167,7 @@ export class PackagesTreeProvider implements vscode.TreeDataProvider<PackagesTre
   }
 }
 
-export function taskTooltip(tc: TurboConsole, pkg: TurboPackage, task: PackageTask): vscode.MarkdownString {
+export function taskTooltip(tc: TurboPilot, pkg: TurboPackage, task: PackageTask): vscode.MarkdownString {
   const ws = tc.workspace.current;
   const md = new vscode.MarkdownString(undefined, true);
   md.supportThemeIcons = true;

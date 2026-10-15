@@ -138,7 +138,7 @@ export function parseLoaderOutput(stdout: string): LoaderResult | undefined {
 
 /** First line(s) of an error stack, trimmed of loader internals. */
 function cleanError(msg: string): string {
-  const lines = msg.split(/\r?\n/).filter((l) => !/loader\.cjs|node:internal|Module\._load|turbo-console-gen/.test(l));
+  const lines = msg.split(/\r?\n/).filter((l) => !/loader\.cjs|node:internal|Module\._load|turbo-pilot-gen/.test(l));
   return lines.slice(0, 8).join('\n').trim();
 }
 

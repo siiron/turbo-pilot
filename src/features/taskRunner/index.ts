@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { TurboCodeLensProvider } from './codeLens';
 import { registerCommands } from './commands';
 import { PackagesTreeProvider } from './packagesTree';
@@ -10,11 +10,11 @@ import { TurboTaskProvider } from './taskProvider';
  * Task runner: Packages view, Running & Recent Tasks view, run commands, Run Options webview,
  * `turbo` TaskProvider, package.json / turbo.json CodeLens and the running-tasks status bar item.
  */
-export function register(tc: TurboConsole): void {
+export function register(tc: TurboPilot): void {
   const subs = tc.extension.subscriptions;
 
   const packages = new PackagesTreeProvider(tc);
-  const packagesView = vscode.window.createTreeView('turboConsole.packages', {
+  const packagesView = vscode.window.createTreeView('turboPilot.packages', {
     treeDataProvider: packages,
     showCollapseAll: true,
   });
@@ -25,7 +25,7 @@ export function register(tc: TurboConsole): void {
   updatePackagesMessage();
 
   const runs = new RunsTreeProvider(tc);
-  const runsView = vscode.window.createTreeView('turboConsole.tasks', { treeDataProvider: runs });
+  const runsView = vscode.window.createTreeView('turboPilot.tasks', { treeDataProvider: runs });
   runs.view = runsView;
   runs.refresh();
 

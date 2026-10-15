@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { stripAnsi } from '../../core/process';
 import { showReadonlyDocument, registerReadonlyDocs } from '../cache/readonlyDocs';
 import { CommonCommandsProvider } from './commonCommandsTree';
@@ -8,7 +8,7 @@ import { prune } from './prune';
 import { daemonAction, daemonStatus } from './daemonCommands';
 import { runCustomCommand } from './customCommand';
 
-export function register(tc: TurboConsole): void {
+export function register(tc: TurboPilot): void {
   const ctx = tc.extension;
   registerReadonlyDocs(ctx);
 
@@ -17,8 +17,8 @@ export function register(tc: TurboConsole): void {
   ctx.subscriptions.push(
     common,
     help,
-    vscode.window.createTreeView('turboConsole.commonCommands', { treeDataProvider: common }),
-    vscode.window.createTreeView('turboConsole.help', { treeDataProvider: help }),
+    vscode.window.createTreeView('turboPilot.commonCommands', { treeDataProvider: common }),
+    vscode.window.createTreeView('turboPilot.help', { treeDataProvider: help }),
     tc.workspace.onDidChange(() => {
       common.refresh();
       help.refresh();
@@ -26,9 +26,9 @@ export function register(tc: TurboConsole): void {
   );
 
   ctx.subscriptions.push(
-    vscode.commands.registerCommand('turboConsole.prune', (arg?: unknown) => prune(tc, arg)),
+    vscode.commands.registerCommand('turboPilot.prune', (arg?: unknown) => prune(tc, arg)),
 
-    vscode.commands.registerCommand('turboConsole.info', async () => {
+    vscode.commands.registerCommand('turboPilot.info', async () => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       const res = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Running turbo info…' }, () =>
@@ -43,22 +43,22 @@ export function register(tc: TurboConsole): void {
       await showReadonlyDocument('turbo info', header + text + '\n', { key: ws.root, language: 'plaintext', preview: false });
     }),
 
-    vscode.commands.registerCommand('turboConsole.daemonStatus', () => daemonStatus(tc)),
-    vscode.commands.registerCommand('turboConsole.daemonRestart', () => daemonAction(tc, 'restart')),
-    vscode.commands.registerCommand('turboConsole.daemonStop', () => daemonAction(tc, 'stop')),
-    vscode.commands.registerCommand('turboConsole.daemonClean', () => daemonAction(tc, 'clean')),
+    vscode.commands.registerCommand('turboPilot.daemonStatus', () => daemonStatus(tc)),
+    vscode.commands.registerCommand('turboPilot.daemonRestart', () => daemonAction(tc, 'restart')),
+    vscode.commands.registerCommand('turboPilot.daemonStop', () => daemonAction(tc, 'stop')),
+    vscode.commands.registerCommand('turboPilot.daemonClean', () => daemonAction(tc, 'clean')),
 
-    vscode.commands.registerCommand('turboConsole.devtools', async () => {
+    vscode.commands.registerCommand('turboPilot.devtools', async () => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       await tc.runs.runTurbo(ws, ['devtools'], { raw: true, label: 'turbo devtools' });
       void vscode.window.showInformationMessage('Turbo Devtools is starting in a terminal and will open in your browser. Stop the terminal task to close it.');
     }),
 
-    vscode.commands.registerCommand('turboConsole.runCustomCommand', (initial?: unknown) => runCustomCommand(tc, typeof initial === 'string' ? initial : undefined)),
+    vscode.commands.registerCommand('turboPilot.runCustomCommand', (initial?: unknown) => runCustomCommand(tc, typeof initial === 'string' ? initial : undefined)),
 
     // Internal (not contributed): used by the Help view.
-    vscode.commands.registerCommand('turboConsole.help.reportIssue', async () => {
+    vscode.commands.registerCommand('turboPilot.help.reportIssue', async () => {
       try {
         await vscode.commands.executeCommand('workbench.action.openIssueReporter', { extensionId: EXTENSION_ID });
       } catch {

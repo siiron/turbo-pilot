@@ -1,9 +1,9 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import type { RunRecord } from '../../core/taskRunService';
 
 /** Resolve once a run started via `tc.runs` is no longer running. */
-export function waitForRun(tc: TurboConsole, rec: RunRecord): Promise<RunRecord> {
+export function waitForRun(tc: TurboPilot, rec: RunRecord): Promise<RunRecord> {
   return new Promise((resolve) => {
     let sub: vscode.Disposable | undefined;
     const check = () => {

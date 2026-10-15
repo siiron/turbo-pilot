@@ -1,5 +1,5 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { TurboWorkspace } from '../../core/types';
 import { getPackageTasks } from '../../core/workspaceLoader';
 import { taskDefinitionArgs } from './runArgs';
@@ -15,7 +15,7 @@ export interface TurboTaskDefinition extends vscode.TaskDefinition {
 
 /** Provides `turbo` tasks (Tasks: Run Task) and resolves `{ "type": "turbo" }` entries in tasks.json. */
 export class TurboTaskProvider implements vscode.TaskProvider {
-  constructor(private readonly tc: TurboConsole) {}
+  constructor(private readonly tc: TurboPilot) {}
 
   async provideTasks(): Promise<vscode.Task[]> {
     const ws = await this.tc.workspace.get();
@@ -36,7 +36,7 @@ export class TurboTaskProvider implements vscode.TaskProvider {
 
   async resolveTask(task: vscode.Task): Promise<vscode.Task | undefined> {
     const def = task.definition as TurboTaskDefinition;
-    if (!def.task || (def as any).turboConsoleRunId) return undefined;
+    if (!def.task || (def as any).turboPilotRunId) return undefined;
     const ws = await this.tc.workspace.get();
     if (!ws) return undefined;
     const resolved = this.create(ws, def, task.name, undefined, task.scope);

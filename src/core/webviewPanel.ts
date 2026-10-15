@@ -9,7 +9,7 @@ import crypto from 'node:crypto';
  * `onReady` callbacks run then, so post initial state from there.
  */
 export interface WebviewPanelOptions {
-  /** Unique view type, e.g. "turboConsole.migrate". */
+  /** Unique view type, e.g. "turboPilot.migrate". */
   viewType: string;
   title: string;
   /** Bundle name: src/webviews/<entry>/main.ts */
@@ -94,7 +94,7 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
         try {
           await h(msg as In);
         } catch (e) {
-          void vscode.window.showErrorMessage(`Turbo Console: ${e instanceof Error ? e.message : e}`);
+          void vscode.window.showErrorMessage(`Turbo Pilot: ${e instanceof Error ? e.message : e}`);
         }
       }
     });

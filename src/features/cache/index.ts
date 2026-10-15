@@ -1,7 +1,7 @@
 import * as vscode from 'vscode';
 import fs from 'node:fs';
 import path from 'node:path';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { stripAnsi } from '../../core/process';
 import { pickTaskName } from '../../core/args';
 import { CacheNode, CacheTreeProvider } from './cacheTree';
@@ -13,12 +13,12 @@ import { formatBytes, taskLogFileName, timeAgo, describeRun } from './summary';
 import { SummaryStore } from './summaryStore';
 import { waitForRun } from './runWait';
 
-export function register(tc: TurboConsole): void {
+export function register(tc: TurboPilot): void {
   const ctx = tc.extension;
   registerReadonlyDocs(ctx);
   const store = new SummaryStore();
   const tree = new CacheTreeProvider(tc, store);
-  const view = vscode.window.createTreeView('turboConsole.cache', { treeDataProvider: tree, showCollapseAll: true });
+  const view = vscode.window.createTreeView('turboPilot.cache', { treeDataProvider: tree, showCollapseAll: true });
   ctx.subscriptions.push(tree, view);
 
   // --- Watchers -------------------------------------------------------------
@@ -87,7 +87,7 @@ export function register(tc: TurboConsole): void {
         'No run summaries found in .turbo/runs. Run a task with --summarize to create one.',
         'Run with --summarize…',
       );
-      if (choice) await vscode.commands.executeCommand('turboConsole.cache.runWithSummarize');
+      if (choice) await vscode.commands.executeCommand('turboPilot.cache.runWithSummarize');
       return;
     }
     const pick = await vscode.window.showQuickPick(
@@ -104,10 +104,10 @@ export function register(tc: TurboConsole): void {
 
   // --- Commands -------------------------------------------------------------
   ctx.subscriptions.push(
-    vscode.commands.registerCommand('turboConsole.refreshCacheView', () => tree.refresh()),
+    vscode.commands.registerCommand('turboPilot.refreshCacheView', () => tree.refresh()),
 
-    vscode.commands.registerCommand('turboConsole.login', () => runInTerminal(['login'], 'turbo login')),
-    vscode.commands.registerCommand('turboConsole.logout', async () => {
+    vscode.commands.registerCommand('turboPilot.login', () => runInTerminal(['login'], 'turbo login')),
+    vscode.commands.registerCommand('turboPilot.logout', async () => {
       const ok = await vscode.window.showWarningMessage(
         'Log out of the Turborepo remote cache?',
         { modal: true, detail: 'This runs `turbo logout`, which removes the stored token and revokes it on the server.' },
@@ -115,8 +115,8 @@ export function register(tc: TurboConsole): void {
       );
       if (ok) await runInTerminal(['logout'], 'turbo logout');
     }),
-    vscode.commands.registerCommand('turboConsole.link', () => runInTerminal(['link'], 'turbo link')),
-    vscode.commands.registerCommand('turboConsole.unlink', async () => {
+    vscode.commands.registerCommand('turboPilot.link', () => runInTerminal(['link'], 'turbo link')),
+    vscode.commands.registerCommand('turboPilot.unlink', async () => {
       const ok = await vscode.window.showWarningMessage(
         'Unlink this repository from the remote cache?',
         { modal: true, detail: 'This runs `turbo unlink` and disables Remote Caching for this repository.' },
@@ -125,7 +125,7 @@ export function register(tc: TurboConsole): void {
       if (ok) await runInTerminal(['unlink'], 'turbo unlink');
     }),
 
-    vscode.commands.registerCommand('turboConsole.clearLocalCache', async () => {
+    vscode.commands.registerCommand('turboPilot.clearLocalCache', async () => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       const dirs = cacheDirs(ws.root, ws.turboJson as Record<string, unknown>);
@@ -153,7 +153,7 @@ export function register(tc: TurboConsole): void {
       tree.refreshSection('local');
     }),
 
-    vscode.commands.registerCommand('turboConsole.showRunSummary', async (arg?: unknown) => {
+    vscode.commands.registerCommand('turboPilot.showRunSummary', async (arg?: unknown) => {
       let file: string | undefined;
       if (typeof arg === 'string') file = arg;
       else if (arg instanceof vscode.Uri) file = arg.fsPath;
@@ -164,7 +164,7 @@ export function register(tc: TurboConsole): void {
       if (file) await showRunSummaryPanel(tc, store, file);
     }),
 
-    vscode.commands.registerCommand('turboConsole.openTaskLog', async (arg?: unknown) => {
+    vscode.commands.registerCommand('turboPilot.openTaskLog', async (arg?: unknown) => {
       const ws = await tc.workspace.get();
       let logFile: string | undefined;
       let label = 'task';
@@ -188,7 +188,7 @@ export function register(tc: TurboConsole): void {
         label = path.basename(a.fsPath);
       }
       if (!logFile) {
-        void vscode.window.showWarningMessage('Turbo Console: no task log to open.');
+        void vscode.window.showWarningMessage('Turbo Pilot: no task log to open.');
         return;
       }
       let text: string;
@@ -210,7 +210,7 @@ export function register(tc: TurboConsole): void {
     }),
 
     // Internal (not contributed): run the last turbo run (or a picked task) with --summarize.
-    vscode.commands.registerCommand('turboConsole.cache.runWithSummarize', async () => {
+    vscode.commands.registerCommand('turboPilot.cache.runWithSummarize', async () => {
       const ws = await tc.workspace.require();
       if (!ws) return;
       const last = tc.runs.all.find((r) => r.turboArgs?.[0] === 'run' && r.cwd === ws.root);

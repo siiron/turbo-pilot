@@ -383,7 +383,7 @@ function renderTableBody() {
         'td',
         { class: 'rs-col-actions' },
         iconButton('output', 'Open task log', () => send({ type: 'openLog', taskId: t.taskId })),
-        iconButton('git-merge', 'Show in task graph', () => executeCommand('turboConsole.showTaskGraphForTask', t.taskId)),
+        iconButton('git-merge', 'Show in task graph', () => executeCommand('turboPilot.showTaskGraphForTask', t.taskId)),
       ),
     );
     row.addEventListener('keydown', (e) => {
@@ -419,7 +419,7 @@ function renderDetails(t: TaskView): HTMLElement {
     ...t.env.passthrough.map((e) => ['passthrough', e]),
   ];
   const known = new Set(view?.tasks.map((x) => x.taskId));
-  const jump = (id: string) => (known.has(id) ? focusTask(id) : executeCommand('turboConsole.showTaskGraphForTask', id));
+  const jump = (id: string) => (known.has(id) ? focusTask(id) : executeCommand('turboPilot.showTaskGraphForTask', id));
   const inputsTable =
     inputs.length === 0
       ? h('span', { class: 'tc-muted' }, 'none')
@@ -445,7 +445,7 @@ function renderDetails(t: TaskView): HTMLElement {
       'div',
       { class: 'rs-details-actions' },
       h('button', { class: 'tc-btn secondary', onclick: () => send({ type: 'openLog', taskId: t.taskId }) }, icon('output'), 'Open log'),
-      h('button', { class: 'tc-btn secondary', onclick: () => executeCommand('turboConsole.showTaskGraphForTask', t.taskId) }, icon('git-merge'), 'Show in task graph'),
+      h('button', { class: 'tc-btn secondary', onclick: () => executeCommand('turboPilot.showTaskGraphForTask', t.taskId) }, icon('git-merge'), 'Show in task graph'),
       h('button', { class: 'tc-btn secondary', onclick: () => send({ type: 'revealDir', taskId: t.taskId }) }, icon('folder-opened'), 'Reveal package'),
     ),
     t.error ? h('div', { class: 'rs-error' }, icon('error'), h('span', null, t.error)) : null,

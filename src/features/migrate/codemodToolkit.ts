@@ -105,7 +105,7 @@ export function compareSnapshots(before: Snapshot, after: Snapshot): FileChange[
 
 /** Copy the config files of `root` to a fresh temp dir. */
 export async function createSandbox(root: string): Promise<{ dir: string; original: Snapshot }> {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'turbo-console-migrate-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'turbo-pilot-migrate-'));
   const original = await snapshotFiles(root);
   for (const [rel, content] of original) {
     const dest = path.join(dir, rel);
@@ -190,7 +190,7 @@ export class CodemodToolkit {
     const pkg = path.join(dir, 'node_modules', '@turbo', 'codemod');
     if (!installed.includes(version)) {
       fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'turbo-console-codemod', private: true }, null, 2));
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'turbo-pilot-codemod', private: true }, null, 2));
       onOutput?.(`Installing @turbo/codemod@${version}…\n`);
       this.opts.log?.(`Installing @turbo/codemod@${version} into ${dir}`);
       const res = await spawnProcess(

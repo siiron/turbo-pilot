@@ -1,14 +1,14 @@
 import * as vscode from 'vscode';
-import type { TurboConsole } from '../../core/context';
+import type { TurboPilot } from '../../core/context';
 import { joinArgs, parseCustomCommand, pushHistory } from './commandArgs';
 
-const HISTORY_KEY = 'turboConsole.customCommandHistory';
+const HISTORY_KEY = 'turboPilot.customCommandHistory';
 
 type Item = vscode.QuickPickItem & { value?: string; isNew?: boolean };
 
 const removeButton: vscode.QuickInputButton = { iconPath: new vscode.ThemeIcon('close'), tooltip: 'Remove from history' };
 
-export async function runCustomCommand(tc: TurboConsole, initial?: string) {
+export async function runCustomCommand(tc: TurboPilot, initial?: string) {
   const ws = await tc.workspace.require();
   if (!ws) return;
   const state = tc.extension.workspaceState;

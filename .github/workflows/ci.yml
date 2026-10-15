@@ -63,6 +63,6 @@ jobs:
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v5
         with:
-          name: turbo-console-vsix
+          name: turbo-pilot-vsix
           path: '*.vsix'
           if-no-files-found: error

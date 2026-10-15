@@ -24,7 +24,7 @@ async function waitFor(fn, timeout = 20000) {
 let tc;
 
 test('extension activates and loads the workspace', async () => {
-  const ext = vscode.extensions.getExtension('rsiikaluoma.turbo-console');
+  const ext = vscode.extensions.getExtension('siiron.turbo-pilot');
   assert.ok(ext, 'extension found');
   tc = await ext.activate();
   const ws = await waitFor(() => tc.workspace.current);
@@ -32,7 +32,7 @@ test('extension activates and loads the workspace', async () => {
 });
 
 test('all contributed commands are registered', async () => {
-  const pkg = vscode.extensions.getExtension('rsiikaluoma.turbo-console').packageJSON;
+  const pkg = vscode.extensions.getExtension('siiron.turbo-pilot').packageJSON;
   const all = new Set(await vscode.commands.getCommands(true));
   const missing = pkg.contributes.commands.map((c) => c.command).filter((c) => !all.has(c));
   assert.deepStrictEqual(missing, [], 'missing command registrations');
@@ -58,14 +58,14 @@ test('running a task completes successfully', async () => {
 });
 
 const webviewCommands = [
-  ['turboConsole.showPackageGraph'],
-  ['turboConsole.showPackageDetails', 'web'],
-  ['turboConsole.migrate'],
-  ['turboConsole.generate'],
-  ['turboConsole.runPackageTaskWithOptions', 'web#build'],
-  ['turboConsole.showTaskGraphForTask', 'build'],
-  ['turboConsole.generateWorkspace'],
-  ['turboConsole.runTaskWithOptions'],
+  ['turboPilot.showPackageGraph'],
+  ['turboPilot.showPackageDetails', 'web'],
+  ['turboPilot.migrate'],
+  ['turboPilot.generate'],
+  ['turboPilot.runPackageTaskWithOptions', 'web#build'],
+  ['turboPilot.showTaskGraphForTask', 'build'],
+  ['turboPilot.generateWorkspace'],
+  ['turboPilot.runTaskWithOptions'],
 ];
 for (const [cmd, ...args] of webviewCommands) {
   test(`webview command ${cmd} opens a panel`, async () => {
