@@ -13,7 +13,15 @@ try {
   await runTests({
     extensionDevelopmentPath,
     extensionTestsPath,
-    launchArgs: [workspace, '--disable-extensions', '--skip-welcome', '--skip-release-notes'],
+    launchArgs: [
+      workspace,
+      '--disable-extensions',
+      '--skip-welcome',
+      '--skip-release-notes',
+      // Headless Linux CI (xvfb): the Chromium sandbox is blocked by AppArmor on Ubuntu 24+
+      // runners and the GPU process is unavailable, which leaves the window unresponsive.
+      ...(process.platform === 'linux' ? ['--no-sandbox', '--disable-gpu'] : []),
+    ],
   });
 } catch (err) {
   console.error('E2E tests failed', err);
