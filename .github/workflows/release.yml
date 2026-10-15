@@ -1,0 +1,79 @@
+name: Release
+
+# Push a tag like v0.1.0 (matching "version" in package.json) to publish.
+# Publishes to each marketplace whose token secret is configured:
+#   OVSX_PAT  -> Open VSX (used by Cursor, VSCodium, Windsurf, …)
+#   VSCE_PAT  -> Visual Studio Code Marketplace
+# and creates a GitHub Release with the .vsix attached.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and package only (do not publish)
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      OVSX_PAT: ${{ secrets.OVSX_PAT }}
+      VSCE_PAT: ${{ secrets.VSCE_PAT }}
+      PUBLISH: ${{ github.event_name == 'push' || inputs.dry_run == false }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: |
+          npm ci
+          npm ci --prefix fixtures/sample-monorepo
+
+      - name: Check tag matches package.json version
+        if: github.event_name == 'push'
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} does not match package.json version $version"
+            exit 1
+          fi
+
+      - name: Typecheck and test
+        run: |
+          npm run typecheck
+          npm test
+
+      - name: Package
+        run: npx vsce package --no-dependencies --out turbo-pilot.vsix
+
+      - name: Publish to Open VSX
+        if: env.PUBLISH == 'true' && env.OVSX_PAT != ''
+        run: npx --yes ovsx publish turbo-pilot.vsix -p "$OVSX_PAT"
+
+      - name: Publish to VS Code Marketplace
+        if: env.PUBLISH == 'true' && env.VSCE_PAT != ''
+        run: npx vsce publish --no-dependencies --packagePath turbo-pilot.vsix -p "$VSCE_PAT"
+
+      - name: GitHub Release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md)
+          gh release create "$GITHUB_REF_NAME" turbo-pilot.vsix --title "Turbo Pilot $version" --notes "${notes:-Release $version}" --prerelease
+
+      - name: Upload VSIX
+        uses: actions/upload-artifact@v5
+        with:
+          name: turbo-pilot-vsix
+          path: turbo-pilot.vsix
