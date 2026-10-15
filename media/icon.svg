@@ -4,15 +4,18 @@
       <stop offset="0" stop-color="#131a35"/>
       <stop offset="1" stop-color="#070a17"/>
     </linearGradient>
-    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+    <linearGradient id="ring" x1="104" y1="24" x2="24" y2="104" gradientUnits="userSpaceOnUse">
       <stop offset="0" stop-color="#22d3ee"/>
-      <stop offset="0.55" stop-color="#6366f1"/>
+      <stop offset="0.5" stop-color="#6366f1"/>
       <stop offset="1" stop-color="#ec4899"/>
     </linearGradient>
   </defs>
   <rect width="128" height="128" rx="28" fill="url(#bg)"/>
-  <!-- open ring = turbo spin -->
-  <path d="M64 22a42 42 0 1 1-36.4 21" fill="none" stroke="url(#ring)" stroke-width="10" stroke-linecap="round"/>
-  <!-- play / launch -->
-  <path d="M55 46.5v35c0 2.6 2.8 4.2 5 2.8l27-17.5a3.3 3.3 0 0 0 0-5.6L60 43.7c-2.2-1.4-5 .2-5 2.8z" fill="#ffffff"/>
+  <g>
+    <path d="M64 24A40 40 0 0 1 66.79 103.9" fill="none" stroke="url(#ring)" stroke-width="11"/>
+    <path d="M61.21 103.9A40 40 0 0 1 45.63 99.53" fill="none" stroke="url(#ring)" stroke-width="11"/>
+    <path d="M40.87 96.63A40 40 0 0 1 29.83 84.8" fill="none" stroke="url(#ring)" stroke-width="11"/>
+    <path d="M27.27 79.84A40 40 0 0 1 24 64" fill="none" stroke="url(#ring)" stroke-width="11"/>
+  </g>
+  <path d="M52.5 48L80.5 64L52.5 80Z" fill="#fff" stroke="#fff" stroke-width="6" stroke-linejoin="round"/>
 </svg>
