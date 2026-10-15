@@ -76,13 +76,19 @@ export function iconSvg(o = defaults) {
 `;
 }
 
-/** Monochrome activity-bar icon: same geometry, no background, cropped tight around the ring. */
-export function activityBarSvg(o = defaults) {
-  const outer = o.radius + o.width / 2 + 1;
+/**
+ * Monochrome activity-bar icon. Matches codicon proportions: the ring spans ~`size` of the
+ * 24px box (codicons use ~20px) with a ~`strokePx` line, so it doesn't look heavier than its neighbours.
+ */
+export function activityBarSvg(base = defaults, { size = 20, strokePx = 1.6 } = {}) {
+  const outerDiameter = 2 * (base.radius + base.width / 2);
+  const view = (outerDiameter * 24) / size;
+  const o = { ...base, width: (strokePx * view) / 24, gap: base.gap + 2, triW: 24, triH: 28, rounding: 5, dx: (2.5 * 24) / 28 };
   const ring = ringPaths(o)
-    .map((d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${o.width}"/>`)
+    .map((d) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="${o.width.toFixed(2)}"/>`)
     .join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="${C - outer} ${C - outer} ${outer * 2} ${outer * 2}">${ring}<path d="${triangle(o)}" fill="currentColor" stroke="currentColor" stroke-width="${o.rounding}" stroke-linejoin="round"/></svg>
+  const min = +(C - view / 2).toFixed(2);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="${min} ${min} ${view.toFixed(2)} ${view.toFixed(2)}">${ring}<path d="${triangle(o)}" fill="currentColor" stroke="currentColor" stroke-width="${o.rounding}" stroke-linejoin="round"/></svg>
 `;
 }
 
