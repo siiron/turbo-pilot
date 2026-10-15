@@ -1,0 +1,1 @@
+{ "name": "web", "version": "0.1.0", "private": true, "scripts": {"build":"node -e \"console.log(1)\"","dev":"node -e \"setInterval(()=>{},1000)\"","lint":"echo lint","test":"echo test"}, "dependencies": {"@repo/ui":"*"} }

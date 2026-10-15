@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalDependencies": [".env"],
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**"] },
+    "lint": { "dependsOn": ["^lint"] },
+    "test": { "dependsOn": ["build"], "outputs": ["coverage/**"] },
+    "dev": { "cache": false, "persistent": true },
+    "typecheck": {}
+  }
+}

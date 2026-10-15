@@ -1,0 +1,695 @@
+{
+  "name": "turbo-console",
+  "displayName": "Turbo Console",
+  "description": "NX Console-style UI for Turborepo: run tasks, migrate with codemods, generate code, visualize graphs and more.",
+  "version": "0.1.0",
+  "publisher": "rsiikaluoma",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other",
+    "Visualization"
+  ],
+  "keywords": [
+    "turborepo",
+    "turbo",
+    "monorepo",
+    "task runner",
+    "nx console"
+  ],
+  "main": "./dist/extension.js",
+  "activationEvents": [
+    "workspaceContains:**/turbo.json",
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "turboConsole",
+          "title": "Turbo Console",
+          "icon": "media/turbo.svg"
+        }
+      ]
+    },
+    "views": {
+      "turboConsole": [
+        {
+          "id": "turboConsole.packages",
+          "name": "Packages",
+          "contextualTitle": "Turbo Packages"
+        },
+        {
+          "id": "turboConsole.tasks",
+          "name": "Running & Recent Tasks"
+        },
+        {
+          "id": "turboConsole.commonCommands",
+          "name": "Common Commands"
+        },
+        {
+          "id": "turboConsole.cache",
+          "name": "Cache & Run Summaries"
+        },
+        {
+          "id": "turboConsole.help",
+          "name": "Help & Feedback",
+          "visibility": "collapsed"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "turboConsole.packages",
+        "contents": "No Turborepo workspace detected (no root turbo.json found).\n[Refresh](command:turboConsole.refresh)\n[Learn about Turborepo](https://turborepo.com/docs)",
+        "when": "!turboConsole.hasWorkspace"
+      }
+    ],
+    "commands": [
+      {
+        "command": "turboConsole.refresh",
+        "title": "Refresh Workspace",
+        "category": "Turbo",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "turboConsole.selectWorkspace",
+        "title": "Select Active Turborepo Workspace",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.showOutput",
+        "title": "Show Output Log",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.openTurboJson",
+        "title": "Open turbo.json",
+        "category": "Turbo",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "turboConsole.runTask",
+        "title": "Run Task…",
+        "category": "Turbo",
+        "icon": "$(play)"
+      },
+      {
+        "command": "turboConsole.runTaskWithOptions",
+        "title": "Run Task with Options (UI)…",
+        "category": "Turbo",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "turboConsole.runAffected",
+        "title": "Run Affected Tasks…",
+        "category": "Turbo",
+        "icon": "$(git-compare)"
+      },
+      {
+        "command": "turboConsole.watchTask",
+        "title": "Watch Task…",
+        "category": "Turbo",
+        "icon": "$(eye)"
+      },
+      {
+        "command": "turboConsole.runPackageTask",
+        "title": "Run Task",
+        "category": "Turbo",
+        "icon": "$(play)"
+      },
+      {
+        "command": "turboConsole.runPackageTaskWithOptions",
+        "title": "Run Task with Options…",
+        "category": "Turbo",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "turboConsole.runTaskInAllPackages",
+        "title": "Run Task in All Packages",
+        "category": "Turbo",
+        "icon": "$(run-all)"
+      },
+      {
+        "command": "turboConsole.runPackageWithDependents",
+        "title": "Run Task Including Dependents",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.rerunTask",
+        "title": "Rerun Task",
+        "category": "Turbo",
+        "icon": "$(debug-rerun)"
+      },
+      {
+        "command": "turboConsole.stopTask",
+        "title": "Stop Task",
+        "category": "Turbo",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "turboConsole.showTaskTerminal",
+        "title": "Show Terminal",
+        "category": "Turbo",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "turboConsole.clearRecentTasks",
+        "title": "Clear Recent Tasks",
+        "category": "Turbo",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "turboConsole.copyTaskId",
+        "title": "Copy Task ID (pkg#task)",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.copyRunCommand",
+        "title": "Copy Run Command",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.openPackageJson",
+        "title": "Open package.json",
+        "category": "Turbo",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "turboConsole.revealInExplorer",
+        "title": "Reveal in Explorer",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.goToTaskDefinition",
+        "title": "Go to Task Definition",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.togglePackagesViewMode",
+        "title": "Toggle List / Folder Tree",
+        "category": "Turbo",
+        "icon": "$(list-tree)"
+      },
+      {
+        "command": "turboConsole.showPackageDetails",
+        "title": "Show Package Details",
+        "category": "Turbo",
+        "icon": "$(info)"
+      },
+      {
+        "command": "turboConsole.showPackageGraph",
+        "title": "Show Package Graph",
+        "category": "Turbo",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "turboConsole.showTaskGraph",
+        "title": "Show Task Graph…",
+        "category": "Turbo",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "turboConsole.focusPackageInGraph",
+        "title": "Focus in Package Graph",
+        "category": "Turbo",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "turboConsole.showTaskGraphForTask",
+        "title": "Show Task Graph",
+        "category": "Turbo",
+        "icon": "$(git-merge)"
+      },
+      {
+        "command": "turboConsole.showAffectedGraph",
+        "title": "Show Affected Packages Graph",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.generate",
+        "title": "Generate (UI)…",
+        "category": "Turbo",
+        "icon": "$(new-file)"
+      },
+      {
+        "command": "turboConsole.generateWorkspace",
+        "title": "Generate New Package / App (UI)…",
+        "category": "Turbo",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "turboConsole.createGenerator",
+        "title": "Create Custom Generator Config",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.migrate",
+        "title": "Migrate / Upgrade Turborepo (UI)…",
+        "category": "Turbo",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "turboConsole.runCodemod",
+        "title": "Run Single Codemod…",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.prune",
+        "title": "Prune (Docker / Subset)…",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.info",
+        "title": "Show Turbo Info",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.daemonStatus",
+        "title": "Daemon: Status",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.daemonRestart",
+        "title": "Daemon: Restart",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.daemonStop",
+        "title": "Daemon: Stop",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.daemonClean",
+        "title": "Daemon: Clean",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.devtools",
+        "title": "Open Turbo Devtools",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.runCustomCommand",
+        "title": "Run Custom Turbo Command…",
+        "category": "Turbo",
+        "icon": "$(terminal)"
+      },
+      {
+        "command": "turboConsole.login",
+        "title": "Remote Cache: Login",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.logout",
+        "title": "Remote Cache: Logout",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.link",
+        "title": "Remote Cache: Link Repository",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.unlink",
+        "title": "Remote Cache: Unlink Repository",
+        "category": "Turbo"
+      },
+      {
+        "command": "turboConsole.clearLocalCache",
+        "title": "Clear Local Cache (.turbo/cache)",
+        "category": "Turbo",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "turboConsole.showRunSummary",
+        "title": "Show Run Summary",
+        "category": "Turbo",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "turboConsole.refreshCacheView",
+        "title": "Refresh",
+        "category": "Turbo",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "turboConsole.openTaskLog",
+        "title": "Open Task Log",
+        "category": "Turbo",
+        "icon": "$(output)"
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "turboConsole.runTask",
+          "when": "view == turboConsole.packages",
+          "group": "navigation@1"
+        },
+        {
+          "command": "turboConsole.showPackageGraph",
+          "when": "view == turboConsole.packages",
+          "group": "navigation@2"
+        },
+        {
+          "command": "turboConsole.togglePackagesViewMode",
+          "when": "view == turboConsole.packages",
+          "group": "navigation@3"
+        },
+        {
+          "command": "turboConsole.refresh",
+          "when": "view == turboConsole.packages",
+          "group": "navigation@4"
+        },
+        {
+          "command": "turboConsole.openTurboJson",
+          "when": "view == turboConsole.packages",
+          "group": "1_open"
+        },
+        {
+          "command": "turboConsole.clearRecentTasks",
+          "when": "view == turboConsole.tasks",
+          "group": "navigation"
+        },
+        {
+          "command": "turboConsole.refreshCacheView",
+          "when": "view == turboConsole.cache",
+          "group": "navigation"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "turboConsole.runPackageTask",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "inline@1"
+        },
+        {
+          "command": "turboConsole.runPackageTaskWithOptions",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "inline@2"
+        },
+        {
+          "command": "turboConsole.runPackageTask",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "1_run@1"
+        },
+        {
+          "command": "turboConsole.runPackageTaskWithOptions",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "1_run@2"
+        },
+        {
+          "command": "turboConsole.runTaskInAllPackages",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "1_run@3"
+        },
+        {
+          "command": "turboConsole.runPackageWithDependents",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "1_run@4"
+        },
+        {
+          "command": "turboConsole.showTaskGraphForTask",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "2_graph@1"
+        },
+        {
+          "command": "turboConsole.goToTaskDefinition",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "3_nav@1"
+        },
+        {
+          "command": "turboConsole.copyTaskId",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "4_copy@1"
+        },
+        {
+          "command": "turboConsole.copyRunCommand",
+          "when": "view == turboConsole.packages && viewItem =~ /^task/",
+          "group": "4_copy@2"
+        },
+        {
+          "command": "turboConsole.showPackageDetails",
+          "when": "view == turboConsole.packages && viewItem =~ /^package/",
+          "group": "inline@1"
+        },
+        {
+          "command": "turboConsole.focusPackageInGraph",
+          "when": "view == turboConsole.packages && viewItem =~ /^package/",
+          "group": "inline@2"
+        },
+        {
+          "command": "turboConsole.showPackageDetails",
+          "when": "view == turboConsole.packages && viewItem =~ /^package/",
+          "group": "1_info@1"
+        },
+        {
+          "command": "turboConsole.focusPackageInGraph",
+          "when": "view == turboConsole.packages && viewItem =~ /^package/",
+          "group": "1_info@2"
+        },
+        {
+          "command": "turboConsole.openPackageJson",
+          "when": "view == turboConsole.packages && viewItem =~ /^package/",
+          "group": "2_nav@1"
+        },
+        {
+          "command": "turboConsole.revealInExplorer",
+          "when": "view == turboConsole.packages && viewItem =~ /^package/",
+          "group": "2_nav@2"
+        },
+        {
+          "command": "turboConsole.rerunTask",
+          "when": "view == turboConsole.tasks && viewItem =~ /^run/",
+          "group": "inline@1"
+        },
+        {
+          "command": "turboConsole.stopTask",
+          "when": "view == turboConsole.tasks && viewItem == run-running",
+          "group": "inline@2"
+        },
+        {
+          "command": "turboConsole.showTaskTerminal",
+          "when": "view == turboConsole.tasks && viewItem == run-running",
+          "group": "inline@3"
+        },
+        {
+          "command": "turboConsole.showRunSummary",
+          "when": "view == turboConsole.cache && viewItem == runSummary",
+          "group": "inline"
+        },
+        {
+          "command": "turboConsole.openTaskLog",
+          "when": "view == turboConsole.cache && viewItem == taskSummary",
+          "group": "inline"
+        }
+      ],
+      "explorer/context": [
+        {
+          "command": "turboConsole.generate",
+          "when": "turboConsole.hasWorkspace && explorerResourceIsFolder",
+          "group": "2_workspace@1"
+        },
+        {
+          "command": "turboConsole.runTask",
+          "when": "turboConsole.hasWorkspace && explorerResourceIsFolder",
+          "group": "2_workspace@2"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "turboConsole.showPackageGraph",
+          "when": "resourceFilename == turbo.json",
+          "group": "navigation"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "turboConsole.runPackageTask",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.runPackageTaskWithOptions",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.runTaskInAllPackages",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.runPackageWithDependents",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.showTaskGraphForTask",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.goToTaskDefinition",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.copyTaskId",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.copyRunCommand",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.revealInExplorer",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.stopTask",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.showTaskTerminal",
+          "when": "false"
+        },
+        {
+          "command": "turboConsole.openTaskLog",
+          "when": "false"
+        }
+      ]
+    },
+    "taskDefinitions": [
+      {
+        "type": "turbo",
+        "required": [
+          "task"
+        ],
+        "properties": {
+          "task": {
+            "type": "string",
+            "description": "The turbo task(s) to run, e.g. \"build\" or \"build lint\"."
+          },
+          "filter": {
+            "type": [
+              "string",
+              "array"
+            ],
+            "description": "Value(s) for --filter, e.g. \"web\" or \"...web\"."
+          },
+          "args": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Extra arguments passed to turbo run."
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Turborepo root (defaults to the active workspace)."
+          }
+        }
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": "turbo.json",
+        "url": "https://turborepo.com/schema.json"
+      }
+    ],
+    "configuration": {
+      "title": "Turbo Console",
+      "properties": {
+        "turboConsole.turboPath": {
+          "type": "string",
+          "default": "",
+          "description": "Path to the turbo executable. Empty = auto-detect (local node_modules/.bin, then PATH, then package-manager exec)."
+        },
+        "turboConsole.uiMode": {
+          "type": "string",
+          "enum": [
+            "stream",
+            "tui"
+          ],
+          "default": "stream",
+          "description": "Value passed to --ui when running tasks in the terminal."
+        },
+        "turboConsole.packagesViewMode": {
+          "type": "string",
+          "enum": [
+            "list",
+            "tree"
+          ],
+          "default": "list",
+          "description": "Show packages as a flat list or as a folder tree."
+        },
+        "turboConsole.showRootTasks": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the workspace root (//) and its scripts in the Packages view."
+        },
+        "turboConsole.enableCodeLens": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show 'Run' CodeLens in package.json scripts and turbo.json tasks."
+        },
+        "turboConsole.enableLanguageFeatures": {
+          "type": "boolean",
+          "default": true,
+          "description": "Completion, hover, links and diagnostics in turbo.json."
+        },
+        "turboConsole.recentTasksLimit": {
+          "type": "integer",
+          "default": 15,
+          "description": "How many recent task runs to remember."
+        },
+        "turboConsole.extraRunArgs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Extra arguments appended to every `turbo run`."
+        },
+        "turboConsole.affectedBase": {
+          "type": "string",
+          "default": "",
+          "description": "Base ref used for affected (TURBO_SCM_BASE). Empty = turbo default (main)."
+        },
+        "turboConsole.autoRefresh": {
+          "type": "boolean",
+          "default": true,
+          "description": "Refresh the workspace model when turbo.json / package.json files change."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "node esbuild.mjs",
+    "watch": "node esbuild.mjs --watch",
+    "typecheck": "tsc --noEmit -p .",
+    "test": "vitest run",
+    "test:e2e": "node ./test/e2e/runTests.mjs",
+    "package": "vsce package --no-dependencies"
+  },
+  "dependencies": {
+    "@vscode-elements/elements": "^2.5.1",
+    "@vscode/codicons": "^0.0.46-24",
+    "cytoscape": "^3.34.3",
+    "cytoscape-dagre": "^4.0.1",
+    "fast-glob": "^3.3.3",
+    "jsonc-parser": "^3.3.1",
+    "semver": "^7.8.5",
+    "sucrase": "^3.35.1",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/cytoscape": "^3.21.9",
+    "@types/node": "^22.20.5",
+    "@types/semver": "^7.8.0",
+    "@types/vscode": "^1.90.0",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.0.0",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.9.3",
+    "vitest": "^5.0.5"
+  }
+}

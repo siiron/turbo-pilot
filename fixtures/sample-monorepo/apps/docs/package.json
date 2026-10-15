@@ -1,0 +1,1 @@
+{ "name": "docs", "version": "0.1.0", "private": true, "scripts": {"build":"echo build docs","dev":"echo dev","lint":"echo lint"}, "dependencies": {"@repo/ui":"*","@repo/config":"*"} }

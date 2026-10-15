@@ -1,0 +1,273 @@
+/* Shared base styles for all Turbo Console webviews. Uses VS Code theme variables. */
+:root {
+  --tc-gap: 12px;
+  --tc-radius: 4px;
+  --tc-border: var(--vscode-panel-border, var(--vscode-widget-border, rgba(128, 128, 128, 0.35)));
+  --tc-muted: var(--vscode-descriptionForeground);
+  --tc-accent: var(--vscode-focusBorder);
+  --tc-success: var(--vscode-testing-iconPassed, #3fb950);
+  --tc-error: var(--vscode-testing-iconFailed, #f85149);
+  --tc-warning: var(--vscode-editorWarning-foreground, #d29922);
+  --tc-card-bg: var(--vscode-editorWidget-background, var(--vscode-sideBar-background));
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+}
+
+body {
+  font-family: var(--vscode-font-family);
+  font-size: var(--vscode-font-size);
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  line-height: 1.45;
+}
+
+#root {
+  min-height: 100%;
+}
+
+a {
+  color: var(--vscode-textLink-foreground);
+  text-decoration: none;
+  cursor: pointer;
+}
+a:hover {
+  color: var(--vscode-textLink-activeForeground);
+  text-decoration: underline;
+}
+
+code,
+pre,
+.mono {
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+
+pre {
+  background: var(--vscode-textCodeBlock-background);
+  padding: 8px 10px;
+  border-radius: var(--tc-radius);
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+h1 {
+  font-size: 1.5em;
+}
+h2 {
+  font-size: 1.2em;
+}
+h3 {
+  font-size: 1.05em;
+}
+
+.tc-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
+}
+
+.tc-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+.tc-header .spacer {
+  flex: 1;
+}
+
+.tc-card {
+  background: var(--tc-card-bg);
+  border: 1px solid var(--tc-border);
+  border-radius: 6px;
+  padding: 14px 16px;
+  margin-bottom: var(--tc-gap);
+}
+
+.tc-muted {
+  color: var(--tc-muted);
+}
+
+.tc-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.tc-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--tc-gap);
+}
+
+.tc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  font-size: 0.85em;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  white-space: nowrap;
+}
+.tc-badge.success {
+  background: color-mix(in srgb, var(--tc-success) 25%, transparent);
+  color: var(--vscode-foreground);
+}
+.tc-badge.error {
+  background: color-mix(in srgb, var(--tc-error) 25%, transparent);
+  color: var(--vscode-foreground);
+}
+.tc-badge.warning {
+  background: color-mix(in srgb, var(--tc-warning) 25%, transparent);
+  color: var(--vscode-foreground);
+}
+
+.tc-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.tc-table th,
+.tc-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--tc-border);
+  vertical-align: top;
+}
+.tc-table th {
+  font-weight: 600;
+  color: var(--tc-muted);
+}
+.tc-table tr:hover td {
+  background: var(--vscode-list-hoverBackground);
+}
+
+.tc-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+.tc-field label {
+  font-weight: 600;
+}
+.tc-field .hint {
+  color: var(--tc-muted);
+  font-size: 0.9em;
+}
+
+input[type='text'],
+input[type='number'],
+input:not([type]),
+select,
+textarea {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--tc-border));
+  border-radius: 2px;
+  padding: 4px 6px;
+  outline: none;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  border-color: var(--vscode-focusBorder);
+}
+
+button.tc-btn {
+  font-family: inherit;
+  font-size: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border: 1px solid var(--vscode-button-border, transparent);
+  border-radius: 2px;
+  background: var(--vscode-button-background);
+  color: var(--vscode-button-foreground);
+  cursor: pointer;
+}
+button.tc-btn:hover {
+  background: var(--vscode-button-hoverBackground);
+}
+button.tc-btn.secondary {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+}
+button.tc-btn.secondary:hover {
+  background: var(--vscode-button-secondaryHoverBackground);
+}
+button.tc-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.tc-tabs {
+  display: flex;
+  gap: 2px;
+  border-bottom: 1px solid var(--tc-border);
+  margin-bottom: 14px;
+}
+.tc-tabs button {
+  background: none;
+  border: none;
+  color: var(--tc-muted);
+  padding: 6px 12px;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  font: inherit;
+}
+.tc-tabs button.active {
+  color: var(--vscode-foreground);
+  border-bottom-color: var(--vscode-focusBorder);
+}
+
+.tc-log {
+  background: var(--vscode-terminal-background, var(--vscode-editor-background));
+  color: var(--vscode-terminal-foreground, var(--vscode-foreground));
+  border: 1px solid var(--tc-border);
+  border-radius: var(--tc-radius);
+  padding: 8px 10px;
+  max-height: 360px;
+  overflow: auto;
+  white-space: pre-wrap;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 12px;
+}
+
+.tc-empty {
+  padding: 40px;
+  text-align: center;
+  color: var(--tc-muted);
+}
+
+.tc-spinner {
+  display: inline-block;
+  animation: tc-spin 1s linear infinite;
+}
+@keyframes tc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
