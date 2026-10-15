@@ -689,8 +689,7 @@
     "vscode:prepublish": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && node esbuild.mjs --production"
   },
   "dependencies": {
-    "@vscode-elements/elements": "^2.5.1",
-    "@vscode/codicons": "^0.0.46-24",
+    "@vscode/codicons": "0.0.45",
     "cytoscape": "^3.34.3",
     "cytoscape-dagre": "^4.0.1",
     "fast-glob": "^3.3.3",
