@@ -7,7 +7,7 @@ const fixture = path.resolve(__dirname, '../../fixtures/sample-monorepo');
 
 describe('workspaceLoader', () => {
   it('finds the turbo root', async () => {
-    expect(await findTurboRoots(path.resolve(__dirname, '../../fixtures'))).toEqual([fixture]);
+    expect(await findTurboRoots(path.resolve(__dirname, '../../fixtures'))).toContain(fixture);
   });
 
   it('loads packages, dependency graph and tasks', async () => {

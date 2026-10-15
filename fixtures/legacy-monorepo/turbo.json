@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["$GLOBAL_TOKEN", "tsconfig.json"],
+  "globalEnv": ["CI"],
+  "globalDotEnv": [".env"],
+  "experimentalUI": false,
+  "pipeline": {
+    "build": {
+      "dependsOn": ["^build", "$API_URL"],
+      "outputs": ["dist/**"],
+      "dotEnv": [".env.production.local", ".env.production"],
+      "outputMode": "new-only",
+      "env": ["NODE_ENV"]
+    },
+    "lint": {
+      "outputMode": "errors-only"
+    },
+    "test": {
+      "dependsOn": ["build"],
+      "inputs": ["src/**/**.js", "test/**"],
+      "outputs": ["coverage/**"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

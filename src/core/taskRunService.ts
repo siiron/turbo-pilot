@@ -15,6 +15,8 @@ export interface RunRecord {
   /** For non-turbo commands: full command + args. */
   command?: { command: string; args: string[] };
   cwd: string;
+  /** Extra environment variables the run was started with (kept for reruns). */
+  env?: Record<string, string>;
   startedAt: number;
   endedAt?: number;
   exitCode?: number;
@@ -91,13 +93,15 @@ export class TaskRunService implements vscode.Disposable {
 
   /** Build the args for `turbo run` with the user's configured defaults appended. */
   withRunDefaults(args: string[]): string[] {
-    const out = [...args];
+    const sep = args.indexOf('--');
+    const out = sep >= 0 ? args.slice(0, sep) : [...args];
+    const passThrough = sep >= 0 ? args.slice(sep) : [];
     if (out[0] === 'run' || out[0] === 'watch') {
       const extra = config<string[]>('extraRunArgs', []);
       out.push(...extra.filter((a) => !out.includes(a)));
       if (!out.some((a) => a.startsWith('--ui'))) out.push(`--ui=${config('uiMode', 'stream')}`);
     }
-    return out;
+    return [...out, ...passThrough];
   }
 
   /** Run a turbo command (args after the binary, e.g. ["run","build","--filter=web"]). */
@@ -110,6 +114,7 @@ export class TaskRunService implements vscode.Disposable {
         label,
         turboArgs: args,
         cwd: opts.cwd ?? ws.root,
+        env: opts.env,
       },
       inv.command,
       [...inv.prefixArgs, ...finalArgs],
@@ -119,14 +124,14 @@ export class TaskRunService implements vscode.Disposable {
 
   /** Run an arbitrary command (e.g. npx @turbo/codemod) as a tracked terminal task. */
   async runCommand(command: string, args: string[], cwd: string, opts: RunTurboOptions = {}): Promise<RunRecord> {
-    return this.start({ label: opts.label ?? toCommandLine(command, args), command: { command, args }, cwd }, command, args, opts);
+    return this.start({ label: opts.label ?? toCommandLine(command, args), command: { command, args }, cwd, env: opts.env }, command, args, opts);
   }
 
   /** Re-run a previous record with identical arguments. */
   async rerun(rec: RunRecord): Promise<RunRecord | undefined> {
     const ws = await this.tc.workspace.get();
-    if (rec.turboArgs && ws) return this.runTurbo({ ...ws, root: rec.cwd }, rec.turboArgs, { label: rec.label, cwd: rec.cwd });
-    if (rec.command) return this.runCommand(rec.command.command, rec.command.args, rec.cwd, { label: rec.label });
+    if (rec.turboArgs && ws) return this.runTurbo(ws, rec.turboArgs, { label: rec.label, cwd: rec.cwd, env: rec.env });
+    if (rec.command) return this.runCommand(rec.command.command, rec.command.args, rec.cwd, { label: rec.label, env: rec.env });
     return undefined;
   }
 

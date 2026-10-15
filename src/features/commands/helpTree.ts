@@ -1,0 +1,146 @@
+import * as vscode from 'vscode';
+import type { TurboConsole } from '../../core/context';
+
+export const EXTENSION_ID = 'rsiikaluoma.turbo-console';
+
+export const DOC_LINKS: Array<{ label: string; url: string; icon: string }> = [
+  { label: 'Turborepo Documentation', url: 'https://turborepo.com/docs', icon: 'book' },
+  { label: 'turbo.json Reference', url: 'https://turborepo.com/docs/reference/configuration', icon: 'json' },
+  { label: 'CLI Reference', url: 'https://turborepo.com/docs/reference', icon: 'terminal' },
+  { label: 'Running Tasks', url: 'https://turborepo.com/docs/crafting-your-repository/running-tasks', icon: 'play' },
+  { label: 'Caching', url: 'https://turborepo.com/docs/crafting-your-repository/caching', icon: 'database' },
+  { label: 'Remote Caching', url: 'https://turborepo.com/docs/core-concepts/remote-caching', icon: 'cloud' },
+  { label: 'Code Generators', url: 'https://turborepo.com/docs/guides/generating-code', icon: 'sparkle' },
+  { label: 'Codemods & Upgrading', url: 'https://turborepo.com/docs/reference/turbo-codemod', icon: 'arrow-up' },
+  { label: 'Turborepo on GitHub', url: 'https://github.com/vercel/turborepo', icon: 'github' },
+];
+
+type Node =
+  | { kind: 'section'; id: 'about' | 'docs' | 'feedback' }
+  | { kind: 'item'; id: string; label: string; description?: string; tooltip?: string; icon: string; command?: vscode.Command };
+
+export class HelpProvider implements vscode.TreeDataProvider<Node>, vscode.Disposable {
+  private readonly emitter = new vscode.EventEmitter<void>();
+  readonly onDidChangeTreeData = this.emitter.event;
+  private turboVersion: { root: string; version?: string; error?: boolean } | undefined;
+  private loading: Promise<void> | undefined;
+
+  constructor(private readonly tc: TurboConsole) {}
+
+  refresh() {
+    this.turboVersion = undefined;
+    this.loading = undefined;
+    this.emitter.fire();
+  }
+
+  dispose() {
+    this.emitter.dispose();
+  }
+
+  private loadVersion() {
+    const ws = this.tc.workspace.current;
+    if (!ws || this.loading) return;
+    this.loading = this.tc.cli
+      .version(ws.root, ws.packageManager)
+      .then((v) => {
+        this.turboVersion = { root: ws.root, version: v, error: !v };
+      })
+      .catch(() => {
+        this.turboVersion = { root: ws.root, error: true };
+      })
+      .finally(() => this.emitter.fire());
+  }
+
+  getChildren(node?: Node): Node[] {
+    if (!node) return [{ kind: 'section', id: 'about' }, { kind: 'section', id: 'docs' }, { kind: 'section', id: 'feedback' }];
+    if (node.kind !== 'section') return [];
+    const ext = this.tc.extension.extension.packageJSON?.version as string | undefined;
+    switch (node.id) {
+      case 'about': {
+        const ws = this.tc.workspace.current;
+        if (ws && !this.turboVersion) this.loadVersion();
+        const tv = this.turboVersion;
+        const turboDesc = !ws ? 'no workspace' : !tv ? 'checking…' : tv.version ?? 'not installed';
+        return [
+          {
+            kind: 'item',
+            id: 'about:turbo',
+            label: 'Turborepo',
+            description: turboDesc,
+            tooltip: ws ? `turbo ${tv?.version ?? '?'}${ws.turboVersionRange ? ` (package.json: ${ws.turboVersionRange})` : ''}\nClick for \`turbo info\`.` : 'No Turborepo workspace detected',
+            icon: !ws || tv?.error ? 'warning' : !tv ? 'loading~spin' : 'versions',
+            command: ws ? { command: 'turboConsole.info', title: 'Turbo Info' } : undefined,
+          },
+          {
+            kind: 'item',
+            id: 'about:ext',
+            label: 'Turbo Console',
+            description: ext ? `v${ext}` : undefined,
+            tooltip: 'Open the extension page',
+            icon: 'extensions',
+            command: { command: 'extension.open', title: 'Open extension', arguments: [EXTENSION_ID] },
+          },
+        ];
+      }
+      case 'docs':
+        return DOC_LINKS.map((d) => ({
+          kind: 'item',
+          id: `docs:${d.url}`,
+          label: d.label,
+          tooltip: d.url,
+          icon: d.icon,
+          command: { command: 'vscode.open', title: 'Open', arguments: [vscode.Uri.parse(d.url)] },
+        }));
+      case 'feedback':
+        return [
+          {
+            kind: 'item',
+            id: 'fb:settings',
+            label: 'Extension Settings',
+            icon: 'settings-gear',
+            command: { command: 'workbench.action.openSettings', title: 'Settings', arguments: [`@ext:${EXTENSION_ID}`] },
+          },
+          {
+            kind: 'item',
+            id: 'fb:output',
+            label: 'Show Output Log',
+            icon: 'output',
+            command: { command: 'turboConsole.showOutput', title: 'Show Output' },
+          },
+          {
+            kind: 'item',
+            id: 'fb:issue',
+            label: 'Report an Issue',
+            icon: 'report',
+            command: { command: 'turboConsole.help.reportIssue', title: 'Report Issue' },
+          },
+          {
+            kind: 'item',
+            id: 'fb:shortcuts',
+            label: 'All Turbo Commands',
+            tooltip: 'Show all Turbo Console commands in the Command Palette',
+            icon: 'list-selection',
+            command: { command: 'workbench.action.quickOpen', title: 'Commands', arguments: ['>Turbo: '] },
+          },
+        ];
+    }
+  }
+
+  getTreeItem(node: Node): vscode.TreeItem {
+    if (node.kind === 'section') {
+      const labels = { about: 'About', docs: 'Documentation', feedback: 'Settings & Feedback' } as const;
+      const icons = { about: 'info', docs: 'book', feedback: 'feedback' } as const;
+      const item = new vscode.TreeItem(labels[node.id], vscode.TreeItemCollapsibleState.Expanded);
+      item.id = `help:${node.id}`;
+      item.iconPath = new vscode.ThemeIcon(icons[node.id]);
+      return item;
+    }
+    const item = new vscode.TreeItem(node.label, vscode.TreeItemCollapsibleState.None);
+    item.id = node.id;
+    item.description = node.description;
+    item.tooltip = node.tooltip;
+    item.iconPath = new vscode.ThemeIcon(node.icon);
+    item.command = node.command;
+    return item;
+  }
+}

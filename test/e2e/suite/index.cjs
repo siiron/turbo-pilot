@@ -63,6 +63,9 @@ const webviewCommands = [
   ['turboConsole.migrate'],
   ['turboConsole.generate'],
   ['turboConsole.runPackageTaskWithOptions', 'web#build'],
+  ['turboConsole.showTaskGraphForTask', 'build'],
+  ['turboConsole.generateWorkspace'],
+  ['turboConsole.runTaskWithOptions'],
 ];
 for (const [cmd, ...args] of webviewCommands) {
   test(`webview command ${cmd} opens a panel`, async () => {

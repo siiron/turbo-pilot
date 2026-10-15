@@ -1,0 +1,11 @@
+{
+  "name": "@legacy/utils",
+  "version": "0.0.0",
+  "private": true,
+  "main": "src/index.js",
+  "scripts": {
+    "build": "node build.js lib",
+    "lint": "node -e \"console.log('lint utils: ok')\"",
+    "test": "node -e \"console.log('test utils: ok')\""
+  }
+}

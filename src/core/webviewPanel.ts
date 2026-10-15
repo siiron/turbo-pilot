@@ -31,6 +31,7 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
   private readonly messageHandlers: Array<(msg: In) => void | Promise<void>> = [];
   private readonly disposeHandlers: Array<() => void> = [];
   private isReady = false;
+  private disposed = false;
   private queue: Out[] = [];
 
   /** Create a panel or reveal the existing one with the same viewType/key. Returns [panel, created]. */
@@ -68,7 +69,7 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
         this.readyCallbacks.forEach((cb) => cb());
         const q = this.queue;
         this.queue = [];
-        q.forEach((m) => this.panel.webview.postMessage(m));
+        q.forEach((m) => this.panel.webview.postMessage(m).then(undefined, () => undefined));
         return;
       }
       if (msg?.type === 'openExternal' && typeof msg.url === 'string') {
@@ -97,7 +98,10 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
         }
       }
     });
-    this.panel.onDidDispose(() => this.disposeHandlers.forEach((h) => h()));
+    this.panel.onDidDispose(() => {
+      this.disposed = true;
+      this.disposeHandlers.forEach((h) => h());
+    });
   }
 
   /** Called when the webview script has loaded (and again after a webview reload). */
@@ -116,7 +120,8 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
 
   /** Post a message; queued until the webview is ready. */
   post(msg: Out) {
-    if (this.isReady) void this.panel.webview.postMessage(msg);
+    if (this.disposed) return;
+    if (this.isReady) this.panel.webview.postMessage(msg).then(undefined, () => undefined);
     else this.queue.push(msg);
   }
 

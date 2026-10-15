@@ -1,0 +1,364 @@
+.pd-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 20px 28px 48px;
+}
+
+/* Header */
+.pd-header {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  padding-bottom: 16px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--tc-border);
+  flex-wrap: wrap;
+}
+.pd-header .pd-icon {
+  font-size: 30px;
+  color: var(--vscode-charts-purple, var(--vscode-foreground));
+  margin-top: 2px;
+}
+.pd-header .pd-icon.app {
+  color: var(--vscode-charts-blue, var(--vscode-foreground));
+}
+.pd-header .pd-icon.root {
+  color: var(--vscode-charts-yellow, var(--vscode-foreground));
+}
+.pd-title {
+  flex: 1;
+  min-width: 240px;
+}
+.pd-title h1 {
+  margin: 0 0 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  word-break: break-all;
+}
+.pd-title h1 .tc-badge {
+  font-size: 12px;
+  font-weight: 400;
+}
+.pd-meta {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  color: var(--tc-muted);
+  font-size: 0.95em;
+}
+.pd-meta span,
+.pd-meta a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.pd-desc {
+  margin: 6px 0 0;
+}
+.pd-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+/* Nav */
+.pd-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  background: var(--vscode-editor-background);
+  border-bottom: 1px solid var(--tc-border);
+  margin: 0 -4px 16px;
+  padding: 0 4px;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+.pd-nav a {
+  padding: 8px 12px;
+  color: var(--tc-muted);
+  border-bottom: 2px solid transparent;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+.pd-nav a:hover {
+  color: var(--vscode-foreground);
+  text-decoration: none;
+}
+.pd-nav a .count {
+  font-size: 11px;
+  padding: 0 6px;
+  border-radius: 8px;
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+}
+
+section.pd-section {
+  margin-bottom: 28px;
+  scroll-margin-top: 48px;
+}
+.pd-section-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+.pd-section-head h2 {
+  margin: 0;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.pd-section-head .spacer {
+  flex: 1;
+}
+
+/* Task cards */
+.pd-task {
+  border: 1px solid var(--tc-border);
+  border-radius: 6px;
+  margin-bottom: 10px;
+  background: var(--tc-card-bg);
+  scroll-margin-top: 52px;
+}
+.pd-task.flash {
+  outline: 2px solid var(--vscode-focusBorder);
+}
+.pd-task > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  cursor: pointer;
+  flex-wrap: wrap;
+}
+.pd-task > summary::-webkit-details-marker {
+  display: none;
+}
+.pd-task > summary .chev {
+  transition: transform 0.1s;
+  color: var(--tc-muted);
+}
+.pd-task[open] > summary .chev {
+  transform: rotate(90deg);
+}
+.pd-task > summary .name {
+  font-weight: 600;
+  font-size: 1.05em;
+}
+.pd-task > summary .cmd {
+  flex: 1;
+  min-width: 120px;
+  color: var(--tc-muted);
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-task[open] > summary .cmd {
+  visibility: hidden;
+}
+.pd-task > summary .pd-btns {
+  display: flex;
+  gap: 2px;
+}
+.pd-task-body {
+  padding: 4px 16px 14px 36px;
+  border-top: 1px solid color-mix(in srgb, var(--tc-border) 60%, transparent);
+}
+.pd-kv {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) 1fr;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+}
+.pd-kv dt {
+  color: var(--tc-muted);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pd-kv dd {
+  margin: 0;
+  min-width: 0;
+  word-break: break-word;
+}
+.pd-kv dd .default {
+  color: var(--tc-muted);
+  font-style: italic;
+}
+.pd-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.pd-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--vscode-textCodeBlock-background, var(--vscode-badge-background));
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+  white-space: nowrap;
+}
+.pd-chip.link {
+  cursor: pointer;
+  background: color-mix(in srgb, var(--vscode-textLink-foreground) 16%, transparent);
+}
+.pd-chip.link:hover {
+  background: color-mix(in srgb, var(--vscode-textLink-foreground) 30%, transparent);
+}
+.pd-chip .codicon {
+  font-size: 12px;
+}
+
+.pd-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 4px;
+  background: none;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+  padding: 0;
+}
+.pd-icon-btn:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+}
+
+.pd-cmd {
+  margin: 10px 0 0;
+}
+.pd-cmd pre {
+  margin: 4px 0 0;
+}
+.pd-cache {
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vscode-textCodeBlock-background, transparent) 70%, transparent);
+  border: 1px dashed var(--tc-border);
+}
+.pd-cache h4 {
+  margin: 0 0 6px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pd-files {
+  max-height: 220px;
+  overflow: auto;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.88em;
+  border: 1px solid var(--tc-border);
+  border-radius: 3px;
+  margin-top: 4px;
+}
+.pd-files div {
+  display: flex;
+  gap: 12px;
+  padding: 2px 8px;
+}
+.pd-files div:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.pd-files a {
+  flex: 1;
+  color: var(--vscode-foreground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pd-files .hash {
+  color: var(--tc-muted);
+}
+details.pd-collapsible > summary {
+  cursor: pointer;
+  color: var(--vscode-textLink-foreground);
+}
+
+/* Dependencies */
+.pd-two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.pd-dep-list {
+  display: flex;
+  flex-direction: column;
+}
+.pd-dep {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.pd-dep:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.pd-dep .name {
+  font-weight: 600;
+}
+.pd-dep .path,
+.pd-dep .range {
+  color: var(--tc-muted);
+  font-size: 0.9em;
+}
+.pd-dep .spacer {
+  flex: 1;
+}
+.pd-card-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.pd-filter {
+  width: 220px;
+}
+.pd-type {
+  font-size: 0.85em;
+  color: var(--tc-muted);
+}
+.pd-empty {
+  color: var(--tc-muted);
+  font-style: italic;
+  padding: 4px 0;
+}
+.pd-banner {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 12px;
+  border-radius: 4px;
+  margin-bottom: 12px;
+  background: color-mix(in srgb, var(--tc-warning) 12%, transparent);
+  border-left: 3px solid var(--tc-warning);
+}
+.pd-banner.error {
+  background: color-mix(in srgb, var(--tc-error) 12%, transparent);
+  border-left-color: var(--tc-error);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.pd-banner.info {
+  background: color-mix(in srgb, var(--vscode-focusBorder) 10%, transparent);
+  border-left-color: var(--vscode-focusBorder);
+}

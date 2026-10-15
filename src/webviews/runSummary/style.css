@@ -1,0 +1,575 @@
+.rs-page {
+  max-width: 1280px;
+  --rs-hit: var(--vscode-charts-green, #3fb950);
+  --rs-miss: var(--vscode-charts-blue, #3794ff);
+  --rs-failed: var(--vscode-charts-red, #f85149);
+  --rs-skipped: var(--vscode-disabledForeground, #888);
+}
+
+.rs-header {
+  margin-bottom: 14px;
+}
+.rs-header .tc-header {
+  margin-bottom: 8px;
+}
+.rs-title {
+  font-size: 1.25em;
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.rs-title code {
+  font-size: 1em;
+}
+.rs-title-icon {
+  font-size: 20px;
+  display: inline-flex;
+}
+.rs-title-icon .codicon {
+  font-size: 22px;
+}
+.rs-title-icon.ok {
+  color: var(--tc-success);
+}
+.rs-title-icon.bad {
+  color: var(--tc-error);
+}
+.rs-fullturbo {
+  background: color-mix(in srgb, var(--vscode-charts-yellow, #d29922) 30%, transparent);
+  color: var(--vscode-foreground);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.rs-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.rs-meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.rs-meta-item .codicon {
+  color: var(--tc-muted);
+}
+.rs-sha {
+  color: var(--tc-muted);
+}
+
+/* KPI tiles */
+.rs-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--tc-gap);
+  margin-bottom: var(--tc-gap);
+}
+.rs-kpi {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rs-kpi-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tc-muted);
+  font-size: 0.9em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.rs-kpi-value {
+  font-size: 1.9em;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.rs-kpi.good .rs-kpi-value {
+  color: var(--tc-success);
+}
+.rs-kpi.bad .rs-kpi-value {
+  color: var(--tc-error);
+}
+.rs-kpi-sub {
+  font-size: 0.9em;
+}
+.rs-meter {
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--vscode-foreground) 12%, transparent);
+  margin: 4px 0;
+  overflow: hidden;
+}
+.rs-meter-fill {
+  height: 100%;
+  background: var(--rs-hit);
+}
+
+/* Cards */
+.rs-card-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.rs-card-head h2 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.rs-card-head .spacer {
+  flex: 1;
+}
+.rs-pad {
+  padding: 8px 2px;
+}
+.rs-pad-s {
+  padding: 2px 0 8px;
+}
+
+/* Legend */
+.rs-legend {
+  display: flex;
+  gap: 12px;
+  color: var(--tc-muted);
+  font-size: 0.9em;
+}
+.rs-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.rs-swatch {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  display: inline-block;
+}
+.rs-swatch.hit,
+.rs-bar.hit {
+  background: var(--rs-hit);
+}
+.rs-swatch.miss,
+.rs-bar.miss {
+  background: var(--rs-miss);
+}
+.rs-swatch.failed,
+.rs-bar.failed {
+  background: var(--rs-failed);
+}
+.rs-ic-hit {
+  color: var(--rs-hit);
+}
+.rs-ic-miss {
+  color: var(--rs-miss);
+}
+.rs-ic-failed {
+  color: var(--rs-failed);
+}
+
+/* Gantt */
+.rs-gantt {
+  --rs-label-w: minmax(140px, 28%);
+  font-size: 0.92em;
+}
+.rs-gantt-body {
+  position: relative;
+  max-height: 520px;
+  overflow-y: auto;
+}
+.rs-gantt-row {
+  display: grid;
+  grid-template-columns: var(--rs-label-w) 1fr;
+  align-items: center;
+  min-height: 24px;
+}
+.rs-gantt-rows .rs-gantt-row:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.rs-gantt-head {
+  min-height: 20px;
+  border-bottom: 1px solid var(--tc-border);
+  margin-bottom: 2px;
+}
+.rs-gantt-rows .rs-gantt-track {
+  background-image: linear-gradient(to right, color-mix(in srgb, var(--vscode-foreground) 10%, transparent) 1px, transparent 1px);
+  background-size: var(--rs-step, 20%) 100%;
+}
+.rs-gantt-label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding-right: 10px;
+  overflow: hidden;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.rs-gantt-label span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rs-gantt-track {
+  position: relative;
+  height: 24px;
+  margin-right: 8px;
+}
+.rs-gantt-axis {
+  position: relative;
+  height: 20px;
+}
+.rs-tick {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  color: var(--tc-muted);
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+.rs-tick:first-child {
+  transform: none;
+}
+.rs-bar {
+  position: absolute;
+  top: 5px;
+  height: 14px;
+  border-radius: 3px;
+  cursor: pointer;
+  opacity: 0.9;
+  transition: opacity 0.1s;
+}
+.rs-bar:hover {
+  opacity: 1;
+  outline: 1px solid var(--vscode-focusBorder);
+}
+.rs-bar-label {
+  position: absolute;
+  top: 4px;
+  font-size: 0.85em;
+  color: var(--tc-muted);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.rs-tooltip {
+  position: fixed;
+  z-index: 100;
+  display: none;
+  max-width: 360px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--vscode-editorHoverWidget-background, var(--vscode-editorWidget-background));
+  color: var(--vscode-editorHoverWidget-foreground, var(--vscode-foreground));
+  border: 1px solid var(--vscode-editorHoverWidget-border, var(--tc-border));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.3));
+  pointer-events: none;
+  font-size: 0.92em;
+  line-height: 1.5;
+}
+.rs-tip-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+/* Status badge */
+.rs-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 7px;
+  border-radius: 10px;
+  font-size: 0.85em;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.rs-status.hit {
+  background: color-mix(in srgb, var(--rs-hit) 22%, transparent);
+}
+.rs-status.miss {
+  background: color-mix(in srgb, var(--rs-miss) 22%, transparent);
+}
+.rs-status.failed {
+  background: color-mix(in srgb, var(--rs-failed) 25%, transparent);
+}
+.rs-status.skipped {
+  background: color-mix(in srgb, var(--rs-skipped) 20%, transparent);
+}
+.rs-status.hit .codicon {
+  color: var(--rs-hit);
+}
+.rs-status.miss .codicon {
+  color: var(--rs-miss);
+}
+.rs-status.failed .codicon {
+  color: var(--rs-failed);
+}
+
+/* Filters */
+.rs-chip {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--tc-border);
+  background: transparent;
+  color: var(--vscode-foreground);
+  cursor: pointer;
+}
+.rs-chip:hover {
+  background: var(--vscode-toolbar-hoverBackground, var(--vscode-list-hoverBackground));
+}
+.rs-chip.active {
+  background: var(--vscode-button-secondaryBackground);
+  color: var(--vscode-button-secondaryForeground);
+  border-color: var(--vscode-focusBorder);
+}
+.rs-chip-count {
+  color: var(--tc-muted);
+  font-size: 0.9em;
+}
+.rs-search {
+  width: 200px;
+  margin-left: 4px;
+}
+.rs-select {
+  max-width: 100%;
+  min-width: 260px;
+}
+
+/* Table */
+.rs-table-wrap {
+  overflow-x: auto;
+}
+.rs-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.rs-table th,
+.rs-table td {
+  padding: 5px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--tc-border);
+  vertical-align: middle;
+}
+.rs-table th {
+  white-space: nowrap;
+  user-select: none;
+}
+.rs-table th.sortable {
+  cursor: pointer;
+}
+.rs-table th.sortable:hover,
+.rs-table th.active {
+  color: var(--vscode-foreground);
+}
+.rs-sort-ic {
+  font-size: 12px !important;
+  vertical-align: middle;
+  margin-left: 2px;
+}
+.rs-table .num {
+  text-align: right;
+  white-space: nowrap;
+}
+.rs-row {
+  cursor: pointer;
+}
+.rs-row:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.rs-row.open td {
+  border-bottom-color: transparent;
+  background: var(--vscode-list-inactiveSelectionBackground);
+}
+.rs-row.failed .rs-task-id {
+  color: var(--tc-error);
+}
+.rs-flash td {
+  animation: rs-flash 1.2s ease-out;
+}
+@keyframes rs-flash {
+  from {
+    background: color-mix(in srgb, var(--vscode-focusBorder) 35%, transparent);
+  }
+}
+.rs-col-toggle {
+  width: 22px;
+  padding-right: 0 !important;
+  color: var(--tc-muted);
+}
+.rs-col-actions {
+  width: 64px;
+  white-space: nowrap;
+  text-align: right !important;
+}
+.rs-task-id {
+  font-family: var(--vscode-editor-font-family);
+}
+.rs-hash {
+  color: var(--tc-muted);
+  font-size: 0.92em;
+}
+.rs-bad {
+  color: var(--tc-error);
+  font-weight: 600;
+}
+.rs-small {
+  font-size: 0.85em;
+}
+.rs-icon-btn {
+  background: none;
+  border: none;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  padding: 3px;
+  border-radius: 4px;
+  cursor: pointer;
+  display: inline-flex;
+}
+.rs-icon-btn:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+}
+.rs-icon-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+/* Details */
+.rs-details-row > td {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  padding: 4px 12px 14px 30px !important;
+}
+.rs-details-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 6px 0 10px;
+}
+.rs-details-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px 20px;
+}
+.rs-detail {
+  min-width: 0;
+}
+.rs-detail h3 {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.95em;
+  margin-bottom: 6px;
+}
+.rs-detail h3 .tc-badge {
+  margin-left: 4px;
+}
+.rs-sub {
+  color: var(--tc-muted);
+  font-size: 0.85em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  margin: 6px 0 3px;
+}
+.rs-block {
+  display: block;
+  padding: 4px 8px;
+  border-radius: 3px;
+  background: var(--vscode-textCodeBlock-background);
+  overflow-wrap: anywhere;
+}
+.rs-pre {
+  margin: 0;
+  max-height: 220px;
+  font-size: 0.9em;
+}
+.rs-scroll {
+  max-height: 220px;
+  overflow: auto;
+}
+.rs-kv {
+  border-collapse: collapse;
+  width: 100%;
+}
+.rs-kv td {
+  padding: 2px 8px 2px 0;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.rs-chips,
+.rs-row-chips,
+.rs-reasons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.rs-row-chips {
+  margin-bottom: 10px;
+}
+.rs-reasons span:not(:last-child)::after {
+  content: ',';
+}
+.rs-tag {
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+  padding: 0 6px;
+  border-radius: 3px;
+  background: var(--vscode-textCodeBlock-background);
+}
+.rs-tag.link {
+  cursor: pointer;
+}
+.rs-list {
+  margin: 0;
+  padding-left: 18px;
+}
+.rs-list li {
+  overflow-wrap: anywhere;
+}
+.rs-error {
+  display: flex;
+  gap: 6px;
+  align-items: flex-start;
+  padding: 6px 10px;
+  margin-bottom: 10px;
+  border-radius: 3px;
+  background: var(--vscode-inputValidation-errorBackground, color-mix(in srgb, var(--tc-error) 15%, transparent));
+  border: 1px solid var(--vscode-inputValidation-errorBorder, var(--tc-error));
+  overflow-wrap: anywhere;
+}
+.rs-error .codicon {
+  color: var(--tc-error);
+  margin-top: 2px;
+}
+
+/* Diff */
+.rs-diff-added {
+  color: var(--vscode-gitDecoration-addedResourceForeground, var(--rs-hit));
+}
+.rs-diff-removed {
+  color: var(--vscode-gitDecoration-deletedResourceForeground, var(--rs-failed));
+}
+.rs-diff-modified {
+  color: var(--vscode-gitDecoration-modifiedResourceForeground, var(--vscode-charts-yellow));
+}
+.rs-diff-details summary {
+  cursor: pointer;
+  color: var(--vscode-textLink-foreground);
+  margin-top: 2px;
+}
+.tc-badge.warning {
+  background: color-mix(in srgb, var(--tc-warning) 25%, transparent);
+  color: var(--vscode-foreground);
+}
+
+@media (max-width: 640px) {
+  .rs-gantt {
+    --rs-label-w: 110px;
+  }
+  .rs-search {
+    width: 100%;
+    margin: 0;
+  }
+}

@@ -1,0 +1,501 @@
+/* Generate webview — NX Console style two-pane layout. */
+body {
+  overflow: hidden;
+}
+
+.gen-layout {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) 1fr;
+  height: 100vh;
+}
+
+/* ---------------------------------------------------------------- sidebar */
+.gen-sidebar {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--tc-border);
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+
+.gen-sidebar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 10px 6px 14px;
+}
+
+.gen-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: var(--vscode-sideBarTitle-foreground, var(--vscode-foreground));
+}
+
+.gen-actions {
+  display: flex;
+  gap: 2px;
+}
+
+.icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  cursor: pointer;
+}
+.icon-btn:hover {
+  background: var(--vscode-toolbar-hoverBackground, rgba(128, 128, 128, 0.2));
+}
+.icon-btn:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+}
+
+.gen-search {
+  position: relative;
+  margin: 0 10px 8px;
+}
+.gen-search .codicon {
+  position: absolute;
+  left: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--tc-muted);
+  pointer-events: none;
+}
+.gen-search input {
+  width: 100%;
+  padding-left: 26px;
+}
+
+.gen-list {
+  flex: 1;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.gen-group {
+  padding: 10px 14px 4px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tc-muted);
+}
+
+.gen-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  width: 100%;
+  padding: 6px 14px;
+  border: none;
+  border-left: 2px solid transparent;
+  background: transparent;
+  color: var(--vscode-foreground);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.gen-item .codicon {
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+.gen-item:hover {
+  background: var(--vscode-list-hoverBackground);
+}
+.gen-item:focus-visible {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
+.gen-item.active {
+  background: var(--vscode-list-activeSelectionBackground, var(--vscode-list-inactiveSelectionBackground));
+  color: var(--vscode-list-activeSelectionForeground, var(--vscode-foreground));
+  border-left-color: var(--vscode-focusBorder);
+}
+.gen-item.active .gen-item-desc,
+.gen-item.active .gen-item-meta {
+  color: inherit;
+  opacity: 0.85;
+}
+.gen-item.error .codicon {
+  color: var(--tc-error);
+}
+
+.gen-item-text {
+  min-width: 0;
+}
+.gen-item-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gen-item-desc {
+  color: var(--tc-muted);
+  font-size: 0.92em;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.gen-item-meta {
+  color: var(--tc-muted);
+  font-size: 0.85em;
+  font-family: var(--vscode-editor-font-family);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gen-loading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  color: var(--tc-muted);
+}
+
+.gen-empty-card {
+  margin: 4px 12px;
+  padding: 10px 12px;
+  border: 1px dashed var(--tc-border);
+  border-radius: 6px;
+}
+.gen-empty-card p {
+  margin: 0 0 8px;
+}
+
+/* ---------------------------------------------------------------- main */
+.gen-main {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.gen-form {
+  max-width: 760px;
+  padding: 20px 28px 0;
+  min-height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.gen-header {
+  margin-bottom: 14px;
+}
+.gen-header-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.gen-header h1 {
+  margin: 0;
+  font-size: 1.6em;
+  font-weight: 600;
+}
+.gen-desc {
+  margin: 6px 0 4px;
+  color: var(--tc-muted);
+}
+.gen-source {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.9em;
+}
+
+.gen-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  margin-bottom: 8px;
+  border-bottom: 1px solid var(--tc-border);
+}
+
+.gen-fields {
+  flex: 1;
+}
+
+.gen-field {
+  padding: 8px 0 4px;
+}
+.gen-field > label {
+  font-weight: 600;
+}
+.gen-field input[type='text'],
+.gen-field input[type='number'],
+.gen-field input[type='password'],
+.gen-field select,
+.gen-field textarea {
+  width: 100%;
+  max-width: 520px;
+}
+.gen-field textarea {
+  font-family: var(--vscode-editor-font-family);
+  resize: vertical;
+}
+.gen-field .hint code {
+  font-size: 0.95em;
+}
+.gen-field.invalid input,
+.gen-field.invalid select,
+.gen-field.invalid textarea {
+  border-color: var(--vscode-inputValidation-errorBorder, var(--tc-error));
+}
+.req {
+  color: var(--tc-error);
+  margin-left: 3px;
+}
+.gen-error,
+.gen-warn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.92em;
+}
+.gen-error {
+  color: var(--vscode-errorForeground, var(--tc-error));
+}
+.gen-warn {
+  color: var(--tc-warning);
+}
+
+input[type='password'] {
+  font-family: inherit;
+  font-size: inherit;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--tc-border));
+  border-radius: 2px;
+  padding: 4px 6px;
+  outline: none;
+}
+
+.gen-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: normal !important;
+  cursor: pointer;
+}
+.gen-check.disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.gen-check input {
+  margin: 0;
+  accent-color: var(--vscode-checkbox-selectBackground, var(--vscode-focusBorder));
+}
+
+.gen-radios {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+
+.gen-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 520px;
+  padding: 6px 8px;
+  border: 1px solid var(--vscode-input-border, var(--tc-border));
+  border-radius: 2px;
+  background: var(--vscode-input-background);
+}
+.gen-deps {
+  max-height: 220px;
+  overflow-y: auto;
+}
+.gen-sep {
+  margin-top: 4px;
+  font-size: 0.85em;
+  color: var(--tc-muted);
+  border-top: 1px solid var(--tc-border);
+  padding-top: 2px;
+}
+.gen-sep:empty {
+  height: 0;
+  padding: 0;
+}
+
+.gen-dep-head {
+  display: flex;
+  gap: 8px;
+  max-width: 520px;
+}
+.gen-field .gen-dep-head input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.gen-field .gen-dep-head select {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.gen-terminal-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tc-muted);
+  font-style: italic;
+}
+
+.gen-notice {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+  border-radius: 4px;
+  border: 1px solid var(--tc-border);
+  background: var(--vscode-textBlockQuote-background, var(--tc-card-bg));
+}
+.gen-notice .codicon {
+  margin-top: 2px;
+}
+.gen-notice.warning {
+  border-color: color-mix(in srgb, var(--tc-warning) 60%, transparent);
+}
+.gen-notice.warning .codicon {
+  color: var(--tc-warning);
+}
+.gen-notice.error .codicon {
+  color: var(--tc-error);
+}
+.gen-notice.info .codicon {
+  color: var(--vscode-notificationsInfoIcon-foreground, var(--tc-accent));
+}
+
+.gen-advanced {
+  margin: 10px 0 4px;
+}
+.gen-advanced summary {
+  cursor: pointer;
+  color: var(--tc-muted);
+  margin-bottom: 6px;
+}
+
+/* ---------------------------------------------------------------- footer */
+.gen-footer {
+  position: sticky;
+  bottom: 0;
+  margin: 16px -28px 0;
+  padding: 12px 28px 14px;
+  border-top: 1px solid var(--tc-border);
+  background: var(--vscode-editor-background);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.gen-footer-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--tc-muted);
+}
+.gen-command {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 6px 6px 10px;
+  border-radius: 4px;
+  background: var(--vscode-textCodeBlock-background);
+}
+.gen-command code {
+  flex: 1;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+.gen-footer-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--tc-muted);
+  font-size: 0.92em;
+}
+.gen-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.gen-status {
+  padding: 8px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--tc-border);
+}
+.gen-status > div {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gen-status.running {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.gen-status.ok {
+  border-color: color-mix(in srgb, var(--tc-success) 55%, transparent);
+}
+.gen-status.ok > div .codicon {
+  color: var(--tc-success);
+}
+.gen-status.error {
+  border-color: color-mix(in srgb, var(--tc-error) 55%, transparent);
+}
+.gen-status.error > div .codicon {
+  color: var(--tc-error);
+}
+.gen-files {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  max-height: 140px;
+  overflow-y: auto;
+}
+.gen-files a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: var(--vscode-editor-font-family);
+  font-size: 0.92em;
+}
+
+@media (max-width: 640px) {
+  body {
+    overflow: auto;
+  }
+  .gen-layout {
+    grid-template-columns: 1fr;
+    height: auto;
+  }
+  .gen-sidebar {
+    border-right: none;
+    border-bottom: 1px solid var(--tc-border);
+    max-height: 40vh;
+  }
+  .gen-form {
+    padding: 16px 16px 0;
+  }
+  .gen-footer {
+    margin: 16px -16px 0;
+    padding: 12px 16px 14px;
+  }
+}

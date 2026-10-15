@@ -1,0 +1,229 @@
+import path from 'node:path';
+import fs from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  buildRunArgs,
+  compactFlags,
+  defaultRunOptions,
+  directorySelector,
+  displayCommand,
+  emptyFilter,
+  filterArgs,
+  filterExpressions,
+  flagsToArgs,
+  gitRangeSelector,
+  optionsKey,
+  packageSelector,
+  packageTaskInvocation,
+  RUN_FLAGS,
+  runEnv,
+  runLabel,
+  splitArgs,
+  taskDefinitionArgs,
+  turboDisplayPrefix,
+} from '../../src/features/taskRunner/runArgs';
+import { findScriptKey, findScriptKeys, findTurboTaskKey, findTurboTaskKeys, offsetToPosition } from '../../src/features/taskRunner/jsonLocator';
+import { buildFolderTree, countPackages, findFolder } from '../../src/features/taskRunner/folderTree';
+import { formatDuration, formatRelativeTime } from '../../src/features/taskRunner/format';
+
+const fixture = path.resolve(__dirname, '../../fixtures/sample-monorepo');
+
+describe('filters', () => {
+  it('builds package selectors with dependency modifiers', () => {
+    const none = { includeDependencies: false, includeDependents: false, excludeSelf: false };
+    expect(packageSelector('web', none)).toEqual(['web']);
+    expect(packageSelector('web', { ...none, includeDependencies: true })).toEqual(['web...']);
+    expect(packageSelector('web', { ...none, includeDependents: true })).toEqual(['...web']);
+    expect(packageSelector('web', { ...none, includeDependents: true, includeDependencies: true })).toEqual(['...web...']);
+    expect(packageSelector('web', { ...none, includeDependencies: true, excludeSelf: true })).toEqual(['web^...']);
+    expect(packageSelector('@repo/ui', { ...none, includeDependents: true, excludeSelf: true })).toEqual(['...^@repo/ui']);
+    expect(packageSelector('ui', { includeDependents: true, includeDependencies: true, excludeSelf: true })).toEqual(['...^ui', 'ui^...']);
+    // ^ alone is meaningless and ignored
+    expect(packageSelector('web', { ...none, excludeSelf: true })).toEqual(['web']);
+  });
+
+  it('normalizes directory and git range selectors', () => {
+    expect(directorySelector('apps/*')).toBe('./apps/*');
+    expect(directorySelector('./packages/**')).toBe('./packages/**');
+    expect(directorySelector('{./apps/*}')).toBe('{./apps/*}');
+    expect(directorySelector('apps\\web')).toBe('./apps/web');
+    expect(directorySelector('  ')).toBe('');
+    expect(gitRangeSelector('main...HEAD')).toBe('[main...HEAD]');
+    expect(gitRangeSelector('[HEAD^1]')).toBe('[HEAD^1]');
+    expect(gitRangeSelector('...[origin/main]')).toBe('...[origin/main]');
+    expect(gitRangeSelector('')).toBe('');
+  });
+
+  it('combines all filter parts, deduped', () => {
+    const spec = {
+      ...emptyFilter(),
+      packages: ['web', 'docs'],
+      includeDependencies: true,
+      directories: ['packages/*'],
+      gitRange: 'main',
+      excludePackages: ['@repo/config', '!docs'],
+      customFilters: ['web...', '@repo/*'],
+    };
+    expect(filterExpressions(spec)).toEqual(['web...', 'docs...', './packages/*', '[main]', '!@repo/config', '!docs', '@repo/*']);
+    expect(filterArgs({ ...emptyFilter(), packages: ['web'] })).toEqual(['--filter=web']);
+    expect(filterArgs(emptyFilter())).toEqual([]);
+  });
+});
+
+describe('flags', () => {
+  it('catalog has unique names and valid enum choices', () => {
+    const names = RUN_FLAGS.map((f) => f.name);
+    expect(new Set(names).size).toBe(names.length);
+    for (const f of RUN_FLAGS) if (f.type === 'enum') expect(f.choices?.length).toBeGreaterThan(0);
+    for (const n of ['force', 'cache', 'no-cache', 'remote-only', 'continue', 'concurrency', 'only', 'output-logs', 'log-order', 'graph', 'summarize', 'env-mode', 'log-prefix', 'json', 'log-file']) {
+      expect(names).toContain(n);
+    }
+  });
+
+  it('converts typed values to CLI args in catalog order', () => {
+    expect(
+      flagsToArgs({ concurrency: '50%', force: true, 'output-logs': 'errors-only', graph: true, 'cache-workers': 4, only: false, 'log-file': '', profile: 'p.json', bogus: true }),
+    ).toEqual(['--force', '--concurrency=50%', '--output-logs=errors-only', '--cache-workers=4', '--graph', '--profile=p.json']);
+  });
+
+  it('drops dry-run incompatible and watch-unsupported flags', () => {
+    expect(flagsToArgs({ force: true, graph: 'g.html', summarize: true, ui: 'tui' }, { dryRun: true })).toEqual(['--force']);
+    expect(flagsToArgs({ force: true, concurrency: 2, only: true }, { watch: true })).toEqual(['--concurrency=2', '--only']);
+  });
+
+  it('compacts unset values', () => {
+    expect(compactFlags({ force: false, only: true, cache: '', graph: '', 'log-file': true, x: true } as any)).toEqual({ only: true, 'log-file': true });
+  });
+});
+
+describe('buildRunArgs', () => {
+  it('builds run args for all scopes', () => {
+    const base = defaultRunOptions({ tasks: ['build', 'lint'], flags: { force: true } });
+    expect(buildRunArgs(base)).toEqual(['run', 'build', 'lint', '--force']);
+    expect(buildRunArgs({ ...base, scope: 'affected' })).toEqual(['run', 'build', 'lint', '--affected', '--force']);
+    expect(buildRunArgs({ ...base, scope: 'filter', filter: { ...emptyFilter(), packages: ['web'], includeDependents: true } })).toEqual([
+      'run',
+      'build',
+      'lint',
+      '--filter=...web',
+      '--force',
+    ]);
+    // filters are ignored unless scope is "filter"
+    expect(buildRunArgs({ ...base, filter: { ...emptyFilter(), packages: ['web'] } })).toEqual(['run', 'build', 'lint', '--force']);
+  });
+
+  it('appends pass-through args after -- and builds dry runs', () => {
+    const o = defaultRunOptions({ tasks: ['test'], passThrough: `--reporter "dot x" -u`, flags: { graph: true } });
+    expect(buildRunArgs(o)).toEqual(['run', 'test', '--graph', '--', '--reporter', 'dot x', '-u']);
+    expect(buildRunArgs(o, { dryRun: true })).toEqual(['run', 'test', '--dry=json']);
+    expect(buildRunArgs({ ...o, watch: true, passThrough: '' })).toEqual(['watch', 'test']);
+    expect(buildRunArgs({ ...o, watch: true }, { dryRun: true })[0]).toBe('run');
+  });
+
+  it('env, labels and storage keys', () => {
+    expect(runEnv({ scope: 'affected', affectedBase: '' }, 'develop')).toEqual({ TURBO_SCM_BASE: 'develop' });
+    expect(runEnv({ scope: 'affected', affectedBase: 'origin/main' }, 'develop')).toEqual({ TURBO_SCM_BASE: 'origin/main' });
+    expect(runEnv({ scope: 'affected', affectedBase: '' })).toBeUndefined();
+    expect(runEnv({ scope: 'all', affectedBase: 'x' })).toBeUndefined();
+    expect(runLabel(defaultRunOptions({ tasks: ['build'] }))).toBe('build');
+    expect(runLabel(defaultRunOptions({ tasks: ['build'], scope: 'affected' }))).toBe('build (affected)');
+    expect(runLabel(defaultRunOptions({ tasks: ['dev'], watch: true, scope: 'filter', filter: { ...emptyFilter(), packages: ['web', 'docs'] } }))).toBe(
+      'watch dev --filter=web,docs',
+    );
+    expect(optionsKey(['lint', 'build', ' build '])).toBe('build lint');
+  });
+});
+
+describe('splitArgs', () => {
+  it('handles quotes and whitespace', () => {
+    expect(splitArgs('')).toEqual([]);
+    expect(splitArgs('  a  b ')).toEqual(['a', 'b']);
+    expect(splitArgs(`--name="hello world" 'it''s' ""`)).toEqual(['--name=hello world', 'its', '']);
+    expect(splitArgs(`"a \\"q\\" b"`)).toEqual(['a "q" b']);
+  });
+});
+
+describe('package task invocation', () => {
+  const web = { name: 'web', isRoot: false, absPath: '/repo/apps/web' };
+  const root = { name: '//', isRoot: true, absPath: '/repo' };
+  it('uses turbo for tasks defined in turbo.json', () => {
+    expect(packageTaskInvocation(web, { taskName: 'build', inTurboJson: true }, 'npm')).toEqual({ kind: 'turbo', args: ['run', 'build', '--filter=web'] });
+    expect(packageTaskInvocation(web, { taskName: 'build', inTurboJson: true }, 'npm', { dependents: true })).toEqual({
+      kind: 'turbo',
+      args: ['run', 'build', '--filter=...web'],
+    });
+    expect(packageTaskInvocation(root, { taskName: 'lint', inTurboJson: true }, 'pnpm')).toEqual({ kind: 'turbo', args: ['run', '//#lint'] });
+  });
+
+  it('falls back to the package manager for script-only tasks', () => {
+    expect(packageTaskInvocation(web, { taskName: 'storybook', inTurboJson: false }, 'pnpm')).toEqual({
+      kind: 'script',
+      command: 'pnpm',
+      args: ['run', 'storybook'],
+      cwd: '/repo/apps/web',
+    });
+    expect(packageTaskInvocation(root, { taskName: 'build', inTurboJson: false }, 'npm')).toMatchObject({ kind: 'script', command: 'npm', cwd: '/repo' });
+  });
+
+  it('task definition args (tasks.json)', () => {
+    expect(taskDefinitionArgs({ task: 'build lint' })).toEqual(['run', 'build', 'lint']);
+    expect(taskDefinitionArgs({ task: 'build', filter: ['web', '...ui'], args: ['--force'] })).toEqual(['run', 'build', '--filter=web', '--filter=...ui', '--force']);
+    expect(taskDefinitionArgs({ task: 'dev', filter: 'web' })).toEqual(['run', 'dev', '--filter=web']);
+  });
+
+  it('display helpers', () => {
+    expect(turboDisplayPrefix('npm', true)).toEqual(['npx', 'turbo']);
+    expect(turboDisplayPrefix('pnpm', true)).toEqual(['pnpm', 'exec', 'turbo']);
+    expect(turboDisplayPrefix('yarn', false)).toEqual(['turbo']);
+    expect(displayCommand(['turbo', 'run', 'build', '--filter=...web', '--filter=!docs', '--', 'a b'])).toBe('turbo run build --filter=...web "--filter=!docs" -- "a b"');
+  });
+});
+
+describe('jsonLocator', () => {
+  it('finds scripts in a fixture package.json', () => {
+    const text = fs.readFileSync(path.join(fixture, 'apps/web/package.json'), 'utf8');
+    expect(findScriptKeys(text).map((k) => k.name)).toEqual(['build', 'dev', 'lint', 'test']);
+    const lint = findScriptKey(text, 'lint')!;
+    expect(text.slice(lint.offset, lint.offset + lint.length)).toBe('"lint"');
+    expect(findScriptKey(text, 'missing')).toBeUndefined();
+  });
+
+  it('finds turbo.json task keys (tasks or pipeline, with comments)', () => {
+    const text = fs.readFileSync(path.join(fixture, 'turbo.json'), 'utf8');
+    expect(findTurboTaskKeys(text).map((k) => k.name)).toEqual(['build', 'lint', 'test', 'dev', 'typecheck']);
+    const legacy = `{\n  // comment\n  "pipeline": {\n    "web#build": {},\n  }\n}`;
+    const key = findTurboTaskKey(legacy, 'web#build')!;
+    expect(offsetToPosition(legacy, key.offset)).toEqual({ line: 3, character: 4 });
+    expect(findTurboTaskKeys('not json')).toEqual([]);
+  });
+});
+
+describe('folderTree', () => {
+  it('groups packages by parent directories', () => {
+    const tree = buildFolderTree([
+      { name: 'web', relativePath: 'apps/web' },
+      { name: 'docs', relativePath: 'apps/docs' },
+      { name: '@repo/ui', relativePath: 'packages/ui' },
+      { name: 'tool', relativePath: 'packages/tools/tool' },
+      { name: 'top', relativePath: 'top' },
+    ]);
+    expect(tree.folders.map((f) => f.name)).toEqual(['apps', 'packages']);
+    expect(tree.packages.map((p) => p.name)).toEqual(['top']);
+    expect(tree.folders[0].packages.map((p) => p.name)).toEqual(['docs', 'web']);
+    expect(findFolder(tree, 'packages/tools')?.packages.map((p) => p.name)).toEqual(['tool']);
+    expect(countPackages(tree)).toBe(5);
+  });
+});
+
+describe('format', () => {
+  it('formats durations and relative times', () => {
+    expect(formatDuration(850)).toBe('850ms');
+    expect(formatDuration(1234)).toBe('1.2s');
+    expect(formatDuration(42_000)).toBe('42s');
+    expect(formatDuration(125_000)).toBe('2m 5s');
+    expect(formatDuration(3_900_000)).toBe('1h 5m');
+    expect(formatRelativeTime(1000, 2000)).toBe('just now');
+    expect(formatRelativeTime(0, 5 * 60_000)).toBe('5m ago');
+    expect(formatRelativeTime(0, 3 * 3600_000)).toBe('3h ago');
+  });
+});
