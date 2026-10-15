@@ -69,7 +69,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(node -p "require('./package.json').version")
-          notes=$(awk -v v="$version" '$0 ~ "^## \\[" v "\\]" {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md)
+          notes=$(awk -v h="## [$version]" 'index($0, h) == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md)
           gh release create "$GITHUB_REF_NAME" turbo-pilot.vsix --title "Turbo Pilot $version" --notes "${notes:-Release $version}" --prerelease
 
       - name: Upload VSIX
