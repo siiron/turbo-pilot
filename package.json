@@ -11,9 +11,9 @@
     "color": "#0b1020",
     "theme": "dark"
   },
-  "homepage": "https://github.com/siiron/turbo-console#readme",
+  "homepage": "https://github.com/siiron/turbo-pilot#readme",
   "bugs": {
-    "url": "https://github.com/siiron/turbo-console/issues"
+    "url": "https://github.com/siiron/turbo-pilot/issues"
   },
   "engines": {
     "vscode": "^1.90.0"
@@ -726,6 +726,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/siiron/turbo-console"
+    "url": "https://github.com/siiron/turbo-pilot"
   }
 }

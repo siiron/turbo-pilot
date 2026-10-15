@@ -80,7 +80,7 @@ Turbo Pilot collects no telemetry. It only talks to the network when you use fea
 
 ## Feedback
 
-Bug reports and ideas: [GitHub issues](https://github.com/siiron/turbo-console/issues).
+Bug reports and ideas: [GitHub issues](https://github.com/siiron/turbo-pilot/issues).
 
 ## Development
 
