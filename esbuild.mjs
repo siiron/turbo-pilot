@@ -25,12 +25,13 @@ const common = {
 const contexts = [
   await esbuild.context({
     ...common,
-    entryPoints: ['src/extension.ts'],
-    outfile: 'dist/extension.js',
+    entryPoints: { extension: 'src/extension.ts', mcp: 'src/mcp/server.ts' },
+    outdir: 'dist',
     platform: 'node',
     format: 'cjs',
     target: 'node18',
     external: ['vscode'],
+    mainFields: ['module', 'main'],
   }),
 ];
 

@@ -8,6 +8,7 @@ import * as details from './features/details';
 import * as cache from './features/cache';
 import * as commands from './features/commands';
 import * as language from './features/language';
+import * as ai from './features/ai';
 
 let instance: TurboConsole | undefined;
 
@@ -37,7 +38,7 @@ export async function activate(context: vscode.ExtensionContext) {
     }),
   );
 
-  for (const feature of [taskRunner, migrate, generate, graph, details, cache, commands, language]) {
+  for (const feature of [taskRunner, migrate, generate, graph, details, cache, commands, language, ai]) {
     try {
       feature.register(tc);
     } catch (e) {

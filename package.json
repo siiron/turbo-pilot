@@ -340,6 +340,12 @@
         "title": "Open Task Log",
         "category": "Turbo",
         "icon": "$(output)"
+      },
+      {
+        "command": "turboConsole.configureCursorMcp",
+        "title": "Configure MCP Server for Cursor / AI Agents",
+        "category": "Turbo",
+        "icon": "$(sparkle)"
       }
     ],
     "menus": {
@@ -660,7 +666,13 @@
           "description": "Refresh the workspace model when turbo.json / package.json files change."
         }
       }
-    }
+    },
+    "mcpServerDefinitionProviders": [
+      {
+        "id": "turboConsole.mcp",
+        "label": "Turbo Console"
+      }
+    ]
   },
   "scripts": {
     "build": "node esbuild.mjs",
@@ -668,7 +680,8 @@
     "typecheck": "tsc --noEmit -p .",
     "test": "vitest run",
     "test:e2e": "node ./test/e2e/runTests.mjs",
-    "package": "vsce package --no-dependencies"
+    "package": "vsce package --no-dependencies",
+    "vscode:prepublish": "node esbuild.mjs --production"
   },
   "dependencies": {
     "@vscode-elements/elements": "^2.5.1",
@@ -691,5 +704,9 @@
     "esbuild": "^0.28.2",
     "typescript": "^5.9.3",
     "vitest": "^5.0.5"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/rsiikaluoma/turbo-console"
   }
 }

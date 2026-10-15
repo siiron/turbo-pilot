@@ -62,7 +62,7 @@ export class TurboCli {
   resolve(root: string, pm: PackageManager): TurboInvocation {
     const configured = this.getConfiguredPath()?.trim();
     if (configured) return { command: configured, prefixArgs: [] };
-    const binDir = path.join(root, 'node_modules', '.bin');
+    const binDir = path.join(path.resolve(root), 'node_modules', '.bin');
     const local = process.platform === 'win32' ? path.join(binDir, 'turbo.cmd') : path.join(binDir, 'turbo');
     if (fs.existsSync(local)) return { command: local, prefixArgs: [] };
     if (onPath('turbo')) return { command: 'turbo', prefixArgs: [] };
