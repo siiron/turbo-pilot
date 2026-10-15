@@ -189,7 +189,7 @@ export function computeStats(tasks: TaskView[]): RunStats {
 export function toView(raw: RawRunSummary, summaryPath: string): RunSummaryView {
   const root = rootFromSummaryPath(summaryPath);
   const repoRoot = raw.execution?.repoPath ? path.resolve(root, raw.execution.repoPath) : root;
-  const abs = (p: string | undefined) => (p ? path.resolve(repoRoot, p) : undefined);
+  const abs = (p: string | undefined) => (p ? path.resolve(repoRoot, p.replace(/[\\/]/g, path.sep)) : undefined);
   const tasks: TaskView[] = (raw.tasks ?? []).map((t) => {
     const start = t.execution?.startTime;
     const end = t.execution?.endTime;
