@@ -15,6 +15,10 @@ class ReadonlyDocProvider implements vscode.TextDocumentContentProvider {
     return this.contents.get(uri.toString()) ?? '';
   }
 
+  delete(uri: vscode.Uri) {
+    this.contents.delete(uri.toString());
+  }
+
   set(uri: vscode.Uri, content: string) {
     this.contents.set(uri.toString(), content);
     this.emitter.fire(uri);
@@ -26,7 +30,14 @@ let provider: ReadonlyDocProvider | undefined;
 export function registerReadonlyDocs(context: vscode.ExtensionContext) {
   if (provider) return;
   provider = new ReadonlyDocProvider();
-  context.subscriptions.push(vscode.workspace.registerTextDocumentContentProvider(READONLY_SCHEME, provider));
+  const p = provider;
+  context.subscriptions.push(
+    vscode.workspace.registerTextDocumentContentProvider(READONLY_SCHEME, p),
+    // Content is re-set on every show, so closed documents don't need to keep theirs.
+    vscode.workspace.onDidCloseTextDocument((doc) => {
+      if (doc.uri.scheme === READONLY_SCHEME) p.delete(doc.uri);
+    }),
+  );
 }
 
 /**

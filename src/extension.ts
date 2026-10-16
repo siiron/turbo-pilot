@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { createTurboPilot, TurboPilot } from './core/context';
+import { killAllProcesses } from './core/process';
 import * as taskRunner from './features/taskRunner';
 import * as migrate from './features/migrate';
 import * as generate from './features/generate';
@@ -52,4 +53,5 @@ export async function activate(context: vscode.ExtensionContext) {
 
 export function deactivate() {
   instance = undefined;
+  killAllProcesses();
 }

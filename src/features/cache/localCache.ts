@@ -28,6 +28,7 @@ export interface DirStats {
 }
 
 const ARTIFACT = /\.tar(?:\.zst|\.gz)?$/;
+const STAT_BATCH = 64;
 
 /** Recursively compute size + artifact count. Iterative and async so large caches don't block. */
 export async function dirStats(dir: string, signal?: AbortSignal): Promise<DirStats> {
@@ -49,26 +50,30 @@ export async function dirStats(dir: string, signal?: AbortSignal): Promise<DirSt
     } catch {
       continue;
     }
-    await Promise.all(
-      entries.map(async (e) => {
-        const p = path.join(cur, e.name);
-        if (e.isDirectory()) {
-          stack.push(p);
-          return;
-        }
-        try {
-          const st = await fs.promises.stat(p);
-          stats.bytes += st.size;
-          stats.files++;
-          if (ARTIFACT.test(e.name)) {
-            stats.entries++;
-            if (!stats.newest || st.mtimeMs > stats.newest) stats.newest = st.mtimeMs;
+    // Bounded concurrency: a flat cache dir can hold tens of thousands of files, and stat'ing
+    // them all at once floods the libuv threadpool other extension-host I/O depends on.
+    for (let i = 0; i < entries.length && !signal?.aborted; i += STAT_BATCH) {
+      await Promise.all(
+        entries.slice(i, i + STAT_BATCH).map(async (e) => {
+          const p = path.join(cur, e.name);
+          if (e.isDirectory()) {
+            stack.push(p);
+            return;
           }
-        } catch {
-          /* file vanished */
-        }
-      }),
-    );
+          try {
+            const st = await fs.promises.stat(p);
+            stats.bytes += st.size;
+            stats.files++;
+            if (ARTIFACT.test(e.name)) {
+              stats.entries++;
+              if (!stats.newest || st.mtimeMs > stats.newest) stats.newest = st.mtimeMs;
+            }
+          } catch {
+            /* file vanished */
+          }
+        }),
+      );
+    }
   }
   return stats;
 }

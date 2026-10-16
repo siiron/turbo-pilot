@@ -21,6 +21,12 @@ export interface WebviewPanelOptions {
   iconPath?: vscode.Uri | { light: vscode.Uri; dark: vscode.Uri };
   /** Initial state injected as `window.__INITIAL_STATE__` (available synchronously in the webview). */
   initialState?: unknown;
+  /**
+   * Keep the webview's renderer alive while its tab is hidden (default true). Panels that can
+   * rebuild from their `onReady` callbacks + `vscode.getState` should pass false: each retained
+   * hidden panel costs a full renderer process.
+   */
+  retainContextWhenHidden?: boolean;
 }
 
 export class TurboWebviewPanel<In extends { type: string } = any, Out extends { type: string } = any> implements vscode.Disposable {
@@ -33,6 +39,9 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
   private isReady = false;
   private disposed = false;
   private queue: Out[] = [];
+  private readonly retain: boolean;
+  /** Work deferred until the panel is visible again (latest per key wins). */
+  private readonly whenVisible = new Map<string, () => void>();
 
   /** Create a panel or reveal the existing one with the same viewType/key. Returns [panel, created]. */
   static createOrShow<I extends { type: string }, O extends { type: string }>(
@@ -55,9 +64,10 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
     private readonly extensionUri: vscode.Uri,
     opts: WebviewPanelOptions,
   ) {
+    this.retain = opts.retainContextWhenHidden ?? true;
     this.panel = vscode.window.createWebviewPanel(opts.viewType, opts.title, opts.column ?? vscode.ViewColumn.Active, {
       enableScripts: true,
-      retainContextWhenHidden: true,
+      retainContextWhenHidden: this.retain,
       enableFindWidget: true,
       localResourceRoots: [vscode.Uri.joinPath(extensionUri, 'dist'), vscode.Uri.joinPath(extensionUri, 'media')],
     });
@@ -98,8 +108,22 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
         }
       }
     });
+    this.panel.onDidChangeViewState(() => {
+      if (!this.panel.visible) {
+        // A non-retained webview is torn down when hidden and reloads (sending 'ready') when shown.
+        if (!this.retain) {
+          this.isReady = false;
+          this.queue = [];
+        }
+        return;
+      }
+      const pending = [...this.whenVisible.values()];
+      this.whenVisible.clear();
+      pending.forEach((fn) => fn());
+    });
     this.panel.onDidDispose(() => {
       this.disposed = true;
+      this.whenVisible.clear();
       this.disposeHandlers.forEach((h) => h());
     });
   }
@@ -118,11 +142,26 @@ export class TurboWebviewPanel<In extends { type: string } = any, Out extends { 
     this.disposeHandlers.push(handler);
   }
 
+  get visible(): boolean {
+    return !this.disposed && this.panel.visible;
+  }
+
+  /**
+   * Run `fn` now if the panel is visible, otherwise once it becomes visible again. Repeated calls
+   * with the same key while hidden keep only the latest, so hidden panels don't redo work per change.
+   */
+  runWhenVisible(key: string, fn: () => void) {
+    if (this.disposed) return;
+    if (this.panel.visible) fn();
+    else this.whenVisible.set(key, fn);
+  }
+
   /** Post a message; queued until the webview is ready. */
   post(msg: Out) {
     if (this.disposed) return;
     if (this.isReady) this.panel.webview.postMessage(msg).then(undefined, () => undefined);
-    else this.queue.push(msg);
+    // Hidden non-retained webviews rebuild everything from onReady when shown again.
+    else if (this.retain || this.panel.visible) this.queue.push(msg);
   }
 
   set title(t: string) {

@@ -39,7 +39,17 @@ export function packageManagerInstallArgs(pm: PackageManager, spec: string): { c
   }
 }
 
+// PATH lookups stat every dir × PATHEXT; memoized per bin + PATH value (cleared by clearCache()).
+const onPathCache = new Map<string, boolean>();
+
 function onPath(bin: string): boolean {
+  const key = `${bin}\0${process.env.PATH ?? ''}`;
+  let hit = onPathCache.get(key);
+  if (hit === undefined) onPathCache.set(key, (hit = scanPath(bin)));
+  return hit;
+}
+
+function scanPath(bin: string): boolean {
   const exts = process.platform === 'win32' ? (process.env.PATHEXT ?? '.EXE;.CMD').split(';') : [''];
   for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
     for (const ext of exts) {
@@ -105,6 +115,7 @@ export class TurboCli {
 
   clearCache(): void {
     this.cachedVersion.clear();
+    onPathCache.clear();
   }
 
   /** `turbo run <tasks> --dry=json` — task graph with dependencies, hashes, cache status. */

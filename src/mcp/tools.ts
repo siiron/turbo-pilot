@@ -183,7 +183,7 @@ export function createTools(root: string, cli: TurboCli): McpTool[] {
       async run({ tasks, filter, extraArgs }: { tasks: string[]; filter?: string; extraArgs?: string[] }) {
         const w = await ws();
         const args = ['run', ...tasks, '--ui=stream', '--output-logs=errors-only', ...(filter ? [`--filter=${filter}`] : []), ...(extraArgs ?? [])];
-        const res = await cli.exec(w.root, w.packageManager, args, { timeoutMs: 15 * 60_000 });
+        const res = await cli.exec(w.root, w.packageManager, args, { timeoutMs: 15 * 60_000, maxBuffer: MAX_OUTPUT * 4 });
         return { exitCode: res.code, output: truncate((res.stdout + '\n' + res.stderr).trim()) };
       },
     },

@@ -1,6 +1,7 @@
 import * as vscode from 'vscode';
 import type { TurboPilot } from '../../core/context';
 import { TurboWorkspace } from '../../core/types';
+import type { TurboInvocation } from '../../core/turboCli';
 import { getPackageTasks } from '../../core/workspaceLoader';
 import { taskDefinitionArgs } from './runArgs';
 import { withDefaultsBeforePassThrough } from './runner';
@@ -21,14 +22,16 @@ export class TurboTaskProvider implements vscode.TaskProvider {
     const ws = await this.tc.workspace.get();
     if (!ws) return [];
     const tasks: vscode.Task[] = [];
+    // Resolve the turbo binary once, not per task (it stats the filesystem).
+    const inv = this.tc.cli.resolve(ws.root, ws.packageManager);
     for (const name of ws.taskNames) {
-      tasks.push(this.create(ws, { type: 'turbo', task: name }, name, `turbo run ${name}`));
+      tasks.push(this.create(ws, { type: 'turbo', task: name }, name, `turbo run ${name}`, undefined, inv));
     }
     for (const pkg of ws.packages) {
       if (pkg.isRoot) continue;
       for (const t of getPackageTasks(ws, pkg)) {
         if (!t.inTurboJson || !t.command) continue;
-        tasks.push(this.create(ws, { type: 'turbo', task: t.taskName, filter: pkg.name }, t.taskId, `turbo run ${t.taskName} --filter=${pkg.name}`));
+        tasks.push(this.create(ws, { type: 'turbo', task: t.taskName, filter: pkg.name }, t.taskId, `turbo run ${t.taskName} --filter=${pkg.name}`, undefined, inv));
       }
     }
     return tasks;
@@ -47,9 +50,16 @@ export class TurboTaskProvider implements vscode.TaskProvider {
     return resolved;
   }
 
-  private create(ws: TurboWorkspace, def: TurboTaskDefinition, name: string, detail?: string, scope?: vscode.Task['scope']): vscode.Task {
+  private create(
+    ws: TurboWorkspace,
+    def: TurboTaskDefinition,
+    name: string,
+    detail?: string,
+    scope?: vscode.Task['scope'],
+    rootInv?: TurboInvocation,
+  ): vscode.Task {
     const cwd = def.cwd || ws.root;
-    const inv = this.tc.cli.resolve(cwd, ws.packageManager);
+    const inv = rootInv && cwd === ws.root ? rootInv : this.tc.cli.resolve(cwd, ws.packageManager);
     const args = withDefaultsBeforePassThrough(this.tc, taskDefinitionArgs(def));
     const execution = new vscode.ShellExecution(
       { value: inv.command, quoting: vscode.ShellQuoting.Strong },

@@ -22,6 +22,8 @@ interface OpenOptions {
   select?: string;
 }
 
+const MAX_TRACKED_FILES = 2_000;
+
 class GenerateController implements vscode.Disposable {
   private panel: TurboWebviewPanel<WebviewMessage, HostMessage> | undefined;
   private discovery: { root: string; result: Promise<DiscoveryResult> } | undefined;
@@ -29,12 +31,19 @@ class GenerateController implements vscode.Disposable {
   private folder: { rel?: string; pkg?: string } = {};
   private select: string | undefined;
   private readonly disposables: vscode.Disposable[] = [];
+  private invalidateTimer: NodeJS.Timeout | undefined;
+  /** Watchers/subscriptions of in-flight `turbo gen` runs (disposed with the controller). */
+  private readonly tracking = new Set<vscode.Disposable>();
 
   constructor(private readonly tc: TurboPilot) {
     const watcher = vscode.workspace.createFileSystemWatcher('**/{turbo/generators/**,plopfile.*}');
     const invalidate = (uri: vscode.Uri) => {
       if (uri.fsPath.includes(`${path.sep}node_modules${path.sep}`)) return;
-      this.invalidate();
+      // Debounced: a checkout or template edit burst would otherwise re-run discovery (sync
+      // transpile + a node loader process) once per file event.
+      this.discovery = undefined;
+      if (this.invalidateTimer) clearTimeout(this.invalidateTimer);
+      this.invalidateTimer = setTimeout(() => this.invalidate(), 500);
     };
     watcher.onDidChange(invalidate);
     watcher.onDidCreate(invalidate);
@@ -203,8 +212,10 @@ class GenerateController implements vscode.Disposable {
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(ws.root), '**/*'), false, true, true);
     const ignored = /[\\/](node_modules|\.git|\.turbo|dist|\.next)[\\/]|turbo-gen-bundled\.cjs$/;
     watcher.onDidCreate((uri) => {
-      if (!ignored.test(uri.fsPath)) created.add(uri.fsPath);
+      // Capped: a dev build writing elsewhere in the repo shouldn't grow this without bound.
+      if (created.size < MAX_TRACKED_FILES && !ignored.test(uri.fsPath)) created.add(uri.fsPath);
     });
+    this.tracking.add(watcher);
     this.panel?.post({ type: 'running', label });
     const rec = await this.tc.runs.runTurbo(ws, args, { raw: true, label });
     if (focusTerminal) setTimeout(() => this.tc.runs.showTerminal(rec.id), 300);
@@ -213,9 +224,11 @@ class GenerateController implements vscode.Disposable {
       if (finished || rec.status === 'running') return;
       finished = true;
       sub.dispose();
+      this.tracking.delete(sub);
       // give the file watcher a moment to deliver trailing events
       await new Promise((r) => setTimeout(r, 400));
       watcher.dispose();
+      this.tracking.delete(watcher);
       const files = [...created].filter((f) => {
         try {
           return fs.statSync(f).isFile();
@@ -234,10 +247,14 @@ class GenerateController implements vscode.Disposable {
       }
     };
     const sub = this.tc.runs.onDidChange(() => void finish());
+    this.tracking.add(sub);
     void finish();
   }
 
   dispose() {
+    if (this.invalidateTimer) clearTimeout(this.invalidateTimer);
+    this.tracking.forEach((d) => d.dispose());
+    this.tracking.clear();
     this.disposables.forEach((d) => d.dispose());
     this.panel?.dispose();
   }

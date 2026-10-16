@@ -36,7 +36,8 @@ export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscod
   /** Re-render once per second while something runs so durations stay live. */
   private updateTicker() {
     const anyRunning = this.tc.runs.running.length > 0;
-    if (anyRunning && !this.ticker) this.ticker = setInterval(() => this.emitter.fire(), 1000);
+    // Only re-render while the view is on screen; a hidden view re-reads its items when shown.
+    if (anyRunning && !this.ticker) this.ticker = setInterval(() => this.view?.visible !== false && this.emitter.fire(), 1000);
     else if (!anyRunning && this.ticker) {
       clearInterval(this.ticker);
       this.ticker = undefined;

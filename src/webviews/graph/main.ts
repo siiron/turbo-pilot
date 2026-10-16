@@ -214,12 +214,15 @@ cy.on('mouseover', 'node', (e) => {
   const n = e.target as cytoscape.NodeSingular;
   if (n.hasClass('folder')) return;
   const hood = n.closedNeighborhood();
-  cy.elements().not(hood).not(n.ancestors()).addClass('dim');
-  hood.edges().addClass('hl');
-  n.addClass('hl-main');
+  // One style pass for the whole graph instead of one per element.
+  cy.batch(() => {
+    cy.elements().not(hood).not(n.ancestors()).addClass('dim');
+    hood.edges().addClass('hl');
+    n.addClass('hl-main');
+  });
 });
 cy.on('mouseout', 'node', () => {
-  cy.elements().removeClass('dim hl hl-main');
+  cy.batch(() => cy.elements('.dim, .hl, .hl-main').removeClass('dim hl hl-main'));
 });
 cy.on('tap', 'node', (e) => {
   const n = e.target as cytoscape.NodeSingular;
@@ -466,7 +469,8 @@ function packageSidebar(): HTMLElement[] {
       : null;
 
   // Focus
-  const focusNames = names.filter((n) => ui.showRoot || pkgByName().get(n)?.kind !== 'root');
+  const byName = pkgByName();
+  const focusNames = names.filter((n) => ui.showRoot || byName.get(n)?.kind !== 'root');
   const focusSelect = h('select', null, h('option', { value: '' }, '— none —'), ...focusNames.map((n) => h('option', { value: n, selected: ui.focus?.name === n }, n))) as HTMLSelectElement;
   focusSelect.addEventListener('change', () => setFocus(focusSelect.value || undefined));
   const depthInput = h('input', { type: 'number', min: '0', value: String(ui.focusDepth), title: '0 = unlimited' }) as HTMLInputElement;
@@ -571,7 +575,9 @@ function renderPackageList() {
   const groups = new Map<string, GraphPackage[]>();
   for (const p of packages) {
     const key = p.kind === 'root' ? '(root)' : p.folder || '(top level)';
-    groups.set(key, [...(groups.get(key) ?? []), p]);
+    const list = groups.get(key);
+    if (list) list.push(p);
+    else groups.set(key, [p]);
   }
   const rows: HTMLElement[] = [];
   for (const [folder, pkgs] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {

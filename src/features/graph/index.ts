@@ -30,7 +30,8 @@ class GraphPanelController {
     });
     if (created) {
       this.panel = panel;
-      const sub = this.tc.workspace.onDidChange((model) => this.postWorkspace(model));
+      // While hidden, defer: the webview may react with a task-graph dry run.
+      const sub = this.tc.workspace.onDidChange(() => panel.runWhenVisible('workspace', () => this.postWorkspace(this.tc.workspace.current)));
       panel.onDispose(() => {
         sub.dispose();
         if (this.panel === panel) this.panel = undefined;

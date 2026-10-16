@@ -81,6 +81,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
   private remote: RemoteCacheStatus | undefined;
   private local: Array<CacheDir & { stats?: DirStats }> = [];
   private localLoading: Promise<void> | undefined;
+  private localAbort: AbortController | undefined;
   private daemon: DaemonStatus | undefined;
   private daemonLoading = false;
   private summaries: { summaries: LoadedSummary[]; total: number; errors: string[] } | undefined;
@@ -94,6 +95,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
   }
 
   dispose() {
+    this.localAbort?.abort();
     this.emitter.dispose();
   }
 
@@ -101,8 +103,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
   refresh(opts: { daemon?: boolean } = {}) {
     this.remote = undefined;
     this.summaries = undefined;
-    this.local = [];
-    this.localLoading = undefined;
+    this.resetLocal();
     if (opts.daemon !== false && this.daemon) this.daemon = undefined;
     this.emitter.fire();
   }
@@ -110,10 +111,7 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
   refreshSection(id: SectionId) {
     if (id === 'runs') this.summaries = undefined;
     if (id === 'remote') this.remote = undefined;
-    if (id === 'local') {
-      this.local = [];
-      this.localLoading = undefined;
-    }
+    if (id === 'local') this.resetLocal();
     if (id === 'daemon') this.daemon = undefined;
     this.emitter.fire(this.sections.get(id));
   }
@@ -330,12 +328,22 @@ export class CacheTreeProvider implements vscode.TreeDataProvider<CacheNode>, vs
   // -------------------------------------------------------------------------
   // Local cache
 
+  /** Drop local stats and cancel a walk still in progress. */
+  private resetLocal() {
+    this.localAbort?.abort();
+    this.localAbort = undefined;
+    this.local = [];
+    this.localLoading = undefined;
+  }
+
   private ensureLocal(ws: TurboWorkspace) {
     if (this.localLoading) return;
     this.local = cacheDirs(ws.root, ws.turboJson as Record<string, unknown>).map((d) => ({ ...d }));
     const dirs = this.local;
+    const abort = (this.localAbort = new AbortController());
     this.localLoading = (async () => {
-      await Promise.all(dirs.map(async (d) => (d.stats = await dirStats(d.path))));
+      await Promise.all(dirs.map(async (d) => (d.stats = await dirStats(d.path, abort.signal))));
+      if (abort.signal.aborted) return;
       if (this.local === dirs) {
         this.emitter.fire(this.sections.get('local'));
       }

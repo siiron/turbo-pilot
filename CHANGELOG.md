@@ -6,6 +6,15 @@ All notable changes to Turbo Pilot are documented here. The format follows [Keep
 
 First preview release.
 
+### Performance
+- No longer activates in every window (`onStartupFinished` removed); package.json churn in non-Turborepo folders is ignored.
+- Workspace reloads never overlap and only notify views when the model actually changed.
+- Child processes are killed as a whole tree (incl. on deactivate and MCP server shutdown), drop abort listeners when done, and long-running streamed commands keep only a bounded output tail.
+- Package details and run summary panels no longer keep a renderer alive while hidden; the hidden graph panel defers updates (and task-graph dry runs) until shown.
+- Cache view: bounded-concurrency, cancellable local cache walk; refreshes only when shown after a change; parsed run summaries are an LRU (30); task logs are read from the tail (4 MB); closed read-only docs release their content.
+- Turbo binary lookup on PATH is memoized; the task provider resolves it once per listing.
+- Smaller fixes: debounced generator rediscovery, capped `turbo gen` file tracking, single in-flight dry run in Run Options, runs view ticker only while visible, faster offset→position in turbo.json diagnostics, batched graph hover styling.
+
 ### Added
 - Packages view with tasks from `package.json` and `turbo.json`, list and folder-tree modes.
 - Run Task with Options form covering all `turbo run` flags, with live command preview and dry-run table.

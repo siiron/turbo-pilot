@@ -32,9 +32,18 @@ export function register(tc: TurboPilot): void {
   const McpStdio = (vscode as any).McpStdioServerDefinition;
   if (lm?.registerMcpServerDefinitionProvider && McpStdio) {
     const changed = new vscode.EventEmitter<void>();
+    const mcpKey = (root: string | undefined) => JSON.stringify([root ?? '', config('turboPath', '')]);
+    let lastKey = mcpKey(tc.workspace.current?.root);
     ctx.subscriptions.push(
       changed,
-      tc.workspace.onDidChange(() => changed.fire()),
+      // Only when the server's command line would change; a refire can restart the MCP server.
+      tc.workspace.onDidChange((ws) => {
+        const key = mcpKey(ws?.root);
+        if (key !== lastKey) {
+          lastKey = key;
+          changed.fire();
+        }
+      }),
       lm.registerMcpServerDefinitionProvider('turboPilot.mcp', {
         onDidChangeMcpServerDefinitions: changed.event,
         provideMcpServerDefinitions: async () => {

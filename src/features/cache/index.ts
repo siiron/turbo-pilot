@@ -13,6 +13,25 @@ import { formatBytes, taskLogFileName, timeAgo, describeRun } from './summary';
 import { SummaryStore } from './summaryStore';
 import { waitForRun } from './runWait';
 
+/** Long-running dev/watch logs can be huge; only the tail is shown in the cleaned view. */
+const MAX_LOG_BYTES = 4 * 1024 * 1024;
+const PICK_LIMIT = 30;
+
+async function readTail(file: string, max: number): Promise<string> {
+  const fh = await fs.promises.open(file, 'r');
+  try {
+    const { size } = await fh.stat();
+    if (size <= max) return await fh.readFile('utf8');
+    const buf = Buffer.alloc(max);
+    await fh.read(buf, 0, max, size - max);
+    const text = buf.toString('utf8');
+    // Drop the (probably cut) first line.
+    return `… (${formatBytes(size - max)} earlier output omitted)\n` + text.slice(text.indexOf('\n') + 1);
+  } finally {
+    await fh.close();
+  }
+}
+
 export function register(tc: TurboPilot): void {
   const ctx = tc.extension;
   registerReadonlyDocs(ctx);
@@ -25,11 +44,15 @@ export function register(tc: TurboPilot): void {
   let watchers: vscode.Disposable[] = [];
   let runsTimer: NodeJS.Timeout | undefined;
   let allTimer: NodeJS.Timeout | undefined;
+  // Changes seen while the view is hidden: refresh once when it is shown again (not on every show).
+  let stale = false;
   const scheduleRuns = () => {
+    if (!view.visible) return void (stale = true);
     if (runsTimer) clearTimeout(runsTimer);
     runsTimer = setTimeout(() => tree.refreshSection('runs'), 500);
   };
   const scheduleAll = (delay = 500) => {
+    if (!view.visible) return void (stale = true);
     if (allTimer) clearTimeout(allTimer);
     allTimer = setTimeout(() => tree.refresh({ daemon: false }), delay);
   };
@@ -62,8 +85,12 @@ export function register(tc: TurboPilot): void {
     // A turbo run finished: summaries / local cache may have changed.
     tc.runs.onDidChange(() => scheduleAll(1500)),
     view.onDidChangeVisibility((e) => {
-      if (e.visible) scheduleAll(100);
+      if (e.visible && stale) {
+        stale = false;
+        scheduleAll(100);
+      }
     }),
+    { dispose: () => [runsTimer, allTimer].forEach((t) => t && clearTimeout(t)) },
   );
   setupWatchers();
 
@@ -81,7 +108,7 @@ export function register(tc: TurboPilot): void {
   const pickSummary = async (): Promise<string | undefined> => {
     const ws = await tc.workspace.require();
     if (!ws) return;
-    const { summaries } = await store.list(ws.root, 100);
+    const { summaries } = await store.list(ws.root, PICK_LIMIT);
     if (!summaries.length) {
       const choice = await vscode.window.showInformationMessage(
         'No run summaries found in .turbo/runs. Run a task with --summarize to create one.',
@@ -193,7 +220,7 @@ export function register(tc: TurboPilot): void {
       }
       let text: string;
       try {
-        text = await fs.promises.readFile(logFile, 'utf8');
+        text = await readTail(logFile, MAX_LOG_BYTES);
       } catch {
         void vscode.window.showWarningMessage(
           `No log found for ${label} (${logFile}). Turbo writes task logs to <package>/.turbo/turbo-<task>.log after a task runs.`,

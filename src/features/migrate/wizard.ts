@@ -679,6 +679,7 @@ export class MigrateWizard {
         cwd: this.ws.root,
         signal: this.abort.signal,
         timeoutMs: 15 * 60_000,
+        maxBuffer: 64_000,
         onStdout: this.sink(),
         onStderr: this.sink(),
       });
@@ -735,7 +736,7 @@ export class MigrateWizard {
     this.push();
     this.appendLog({ text: `$ ${this.tc.cli.commandLine(ws.root, ws.packageManager, args)}`, kind: 'cmd' });
     try {
-      const res = await this.tc.cli.exec(ws.root, ws.packageManager, args, { signal: this.abort.signal, timeoutMs: 180_000, onStdout: this.sink(), onStderr: this.sink() });
+      const res = await this.tc.cli.exec(ws.root, ws.packageManager, args, { signal: this.abort.signal, timeoutMs: 180_000, maxBuffer: 64_000, onStdout: this.sink(), onStderr: this.sink() });
       const out = stripAnsi(`${res.stdout}\n${res.stderr}`).trim();
       this.state.verifyOutput = out.split(/\r?\n/).slice(-40).join('\n');
       this.state.verifyStatus = res.code === 0 ? 'succeeded' : 'failed';

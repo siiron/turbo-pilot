@@ -49,6 +49,7 @@ export async function showRunSummaryPanel(tc: TurboPilot, store: SummaryStore, f
     title,
     entry: 'runSummary',
     key: file,
+    retainContextWhenHidden: false,
     iconPath: vscode.Uri.joinPath(tc.extension.extensionUri, 'media', 'turbo.svg'),
   });
   if (!created) return;
@@ -56,9 +57,9 @@ export async function showRunSummaryPanel(tc: TurboPilot, store: SummaryStore, f
   const send = async () => {
     try {
       current = await store.load(file);
-      const { summaries } = await store.list(current.view.root, 100);
+      const { summaries } = await store.list(current.view.root, 30);
       const others = summaries.filter((s) => s.path !== file).map(runOption);
-      const prev = await store.previousFor(current, current.view.root);
+      const prev = await store.previousFor(current, current.view.root, summaries);
       panel.post({ type: 'summary', view: current.view, others, defaultCompare: prev?.path });
     } catch (e) {
       panel.post({ type: 'error', message: e instanceof Error ? e.message : String(e) });

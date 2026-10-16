@@ -196,7 +196,7 @@ export class CodemodToolkit {
       const res = await spawnProcess(
         this.npm,
         ['install', `@turbo/codemod@${version}`, '--no-audit', '--no-fund', '--no-package-lock', '--loglevel=error', '--ignore-scripts'],
-        { cwd: dir, timeoutMs: 300_000, signal, onStdout: (t) => onOutput?.(t), onStderr: (t) => onOutput?.(t, 'err') },
+        { cwd: dir, timeoutMs: 300_000, signal, maxBuffer: 64_000, onStdout: (t) => onOutput?.(t), onStderr: (t) => onOutput?.(t, 'err') },
       );
       if (res.code !== 0 || !fs.existsSync(path.join(pkg, 'package.json'))) {
         if (installed[0]) return this.finalize(installed[0]);

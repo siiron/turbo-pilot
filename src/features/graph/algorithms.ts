@@ -94,7 +94,13 @@ export function allPaths(adj: Map<string, string[]>, from: string, to: string, l
   const result: string[][] = [];
   // Prune: only walk nodes that can reach `to`.
   const reverse = new Map<string, string[]>();
-  adj.forEach((targets, src) => targets.forEach((t) => reverse.set(t, [...(reverse.get(t) ?? []), src])));
+  adj.forEach((targets, src) =>
+    targets.forEach((t) => {
+      const list = reverse.get(t);
+      if (list) list.push(src);
+      else reverse.set(t, [src]);
+    }),
+  );
   const canReach = new Set<string>([to, ...reachable(to, reverse).keys()]);
   if (!canReach.has(from)) return result;
   const path: string[] = [from];

@@ -22,14 +22,18 @@ type Node =
 export class HelpProvider implements vscode.TreeDataProvider<Node>, vscode.Disposable {
   private readonly emitter = new vscode.EventEmitter<void>();
   readonly onDidChangeTreeData = this.emitter.event;
-  private turboVersion: { root: string; version?: string; error?: boolean } | undefined;
+  private turboVersion: { root: string; version?: string; error?: boolean; at: number } | undefined;
   private loading: Promise<void> | undefined;
 
   constructor(private readonly tc: TurboPilot) {}
 
+  /**
+   * Re-check the version only when the root changed, or retry a failure after a minute
+   * (resolving turbo can mean an `npx` download on every workspace change otherwise).
+   */
   refresh() {
-    this.turboVersion = undefined;
-    this.loading = undefined;
+    const v = this.turboVersion;
+    if (v && (v.root !== this.tc.workspace.current?.root || (v.error && Date.now() - v.at > 60_000))) this.turboVersion = undefined;
     this.emitter.fire();
   }
 
@@ -43,12 +47,15 @@ export class HelpProvider implements vscode.TreeDataProvider<Node>, vscode.Dispo
     this.loading = this.tc.cli
       .version(ws.root, ws.packageManager)
       .then((v) => {
-        this.turboVersion = { root: ws.root, version: v, error: !v };
+        this.turboVersion = { root: ws.root, version: v, error: !v, at: Date.now() };
       })
       .catch(() => {
-        this.turboVersion = { root: ws.root, error: true };
+        this.turboVersion = { root: ws.root, error: true, at: Date.now() };
       })
-      .finally(() => this.emitter.fire());
+      .finally(() => {
+        this.loading = undefined;
+        this.emitter.fire();
+      });
   }
 
   getChildren(node?: Node): Node[] {

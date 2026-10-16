@@ -1,5 +1,5 @@
 // Pure Node process helpers (no vscode import).
-import { spawn } from 'node:child_process';
+import { ChildProcess, spawn } from 'node:child_process';
 
 export interface SpawnOptions {
   cwd: string;
@@ -11,6 +11,11 @@ export interface SpawnOptions {
   timeoutMs?: number;
   /** Text written to stdin (then stdin is closed). */
   input?: string;
+  /**
+   * Max characters kept per stream in the result. When exceeded only the tail is kept;
+   * streaming callbacks still receive everything. Default: unlimited.
+   */
+  maxBuffer?: number;
 }
 
 export interface SpawnResult {
@@ -33,6 +38,35 @@ export function toCommandLine(command: string, args: string[]): string {
   return [quoteArg(command), ...args.map(quoteArg)].join(' ');
 }
 
+const live = new Set<ChildProcess>();
+
+/** Kill a spawned shell and everything it started (escalates to SIGKILL on POSIX). */
+function killTree(child: ChildProcess): void {
+  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return;
+  if (isWindows) {
+    spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true }).on('error', () => undefined);
+    return;
+  }
+  const signal = (sig: NodeJS.Signals) => {
+    try {
+      // Negative pid = the whole process group (the child is spawned detached).
+      process.kill(-child.pid!, sig);
+    } catch {
+      child.kill(sig);
+    }
+  };
+  signal('SIGTERM');
+  setTimeout(() => {
+    if (child.exitCode === null && child.signalCode === null) signal('SIGKILL');
+  }, 3_000).unref();
+}
+
+/** Kill every child process that is still running (extension deactivate / MCP server shutdown). */
+export function killAllProcesses(): void {
+  for (const child of live) killTree(child);
+  live.clear();
+}
+
 /**
  * Run a command and capture output. Uses a shell so `.cmd` shims (npx, pnpm, turbo) work on
  * Windows; arguments are quoted with {@link quoteArg}.
@@ -44,25 +78,38 @@ export function spawnProcess(command: string, args: string[], opts: SpawnOptions
       env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1', TURBO_NO_UPDATE_NOTIFIER: '1', ...opts.env },
       shell: true,
       windowsHide: true,
+      // Own process group on POSIX, so a kill reaches turbo/npx and not just the `sh` wrapper.
+      detached: !isWindows,
     });
+    live.add(child);
+    const max = opts.maxBuffer;
+    // Trim lazily (at 2x) so appending stays amortized O(n).
+    const cap = (buf: string) => (max && buf.length > max * 2 ? buf.slice(-max) : buf);
     let stdout = '';
     let stderr = '';
     let timer: NodeJS.Timeout | undefined;
+    let settled = false;
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     child.stdout.on('data', (d: string) => {
-      stdout += d;
+      stdout = cap(stdout + d);
       opts.onStdout?.(d);
     });
     child.stderr.on('data', (d: string) => {
-      stderr += d;
+      stderr = cap(stderr + d);
       opts.onStderr?.(d);
     });
-    const kill = () => {
-      if (isWindows && child.pid) spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], { windowsHide: true });
-      else child.kill('SIGTERM');
+    const kill = () => killTree(child);
+    const finish = (code: number | null) => {
+      if (settled) return;
+      settled = true;
+      live.delete(child);
+      if (timer) clearTimeout(timer);
+      opts.signal?.removeEventListener('abort', kill);
+      resolve({ code, stdout: max ? stdout.slice(-max) : stdout, stderr: max ? stderr.slice(-max) : stderr });
     };
-    opts.signal?.addEventListener('abort', kill, { once: true });
+    if (opts.signal?.aborted) kill();
+    else opts.signal?.addEventListener('abort', kill, { once: true });
     if (opts.timeoutMs) timer = setTimeout(kill, opts.timeoutMs);
     if (opts.input !== undefined) {
       child.stdin.write(opts.input);
@@ -70,11 +117,10 @@ export function spawnProcess(command: string, args: string[], opts: SpawnOptions
     child.stdin.end();
     child.on('error', (err) => {
       stderr += String(err);
+      // Spawn failure: no 'close' is guaranteed.
+      if (child.pid === undefined) finish(null);
     });
-    child.on('close', (code) => {
-      if (timer) clearTimeout(timer);
-      resolve({ code, stdout, stderr });
-    });
+    child.on('close', (code) => finish(code));
   });
 }
 

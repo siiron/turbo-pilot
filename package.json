@@ -36,8 +36,7 @@
   ],
   "main": "./dist/extension.js",
   "activationEvents": [
-    "workspaceContains:**/turbo.json",
-    "onStartupFinished"
+    "workspaceContains:**/turbo.json"
   ],
   "contributes": {
     "viewsContainers": {

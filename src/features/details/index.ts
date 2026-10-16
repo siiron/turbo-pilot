@@ -40,7 +40,10 @@ class PackageDetailsPanel {
     private readonly panel: Panel,
     private readonly name: string,
   ) {
-    const sub = tc.workspace.onDidChange((ws) => this.update(ws));
+    // Hidden (non-retained) panels rebuild via onReady when shown again; skip their disk reads now.
+    const sub = tc.workspace.onDidChange((ws) => {
+      if (panel.visible) this.update(ws);
+    });
     panel.onDispose(() => sub.dispose());
     panel.onReady(() => this.update(tc.workspace.current));
     panel.onMessage((msg) => this.handle(msg));
@@ -162,6 +165,7 @@ export function register(tc: TurboPilot): void {
         key: pkg.name,
         title: pkg.name === '//' ? 'Workspace root' : pkg.name,
         entry: 'details',
+        retainContextWhenHidden: false,
         iconPath: vscode.Uri.joinPath(tc.extension.extensionUri, 'media', 'turbo.svg'),
       });
       if (created) new PackageDetailsPanel(tc, panel, pkg.name);

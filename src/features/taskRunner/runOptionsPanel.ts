@@ -52,7 +52,12 @@ export async function openRunOptions(tc: TurboPilot, ws: TurboWorkspace, prefill
   const wsSub = tc.workspace.onDidChange((next) => {
     if (next) currentWs = next;
   });
-  panel.onDispose(() => wsSub.dispose());
+  // One dry run at a time: a new one (or closing the panel) kills the previous turbo process.
+  let dryRunAbort: AbortController | undefined;
+  panel.onDispose(() => {
+    wsSub.dispose();
+    dryRunAbort?.abort();
+  });
 
   panel.onReady(() => {
     void tc.cli.version(currentWs.root, currentWs.packageManager).then((v) => {
@@ -94,8 +99,11 @@ export async function openRunOptions(tc: TurboPilot, ws: TurboWorkspace, prefill
         const command = displayTurboCommand(tc, currentWs, args, env);
         panel.post({ type: 'dryRunStart', command });
         const started = Date.now();
+        dryRunAbort?.abort();
+        const abort = (dryRunAbort = new AbortController());
         try {
-          const json = await tc.cli.json<DryRunJson>(currentWs.root, currentWs.packageManager, args, { timeoutMs: 180_000, env });
+          const json = await tc.cli.json<DryRunJson>(currentWs.root, currentWs.packageManager, args, { timeoutMs: 180_000, env, signal: abort.signal });
+          if (abort.signal.aborted) return;
           panel.post({
             type: 'dryRunResult',
             rows: toRows(currentWs, json),
@@ -105,7 +113,10 @@ export async function openRunOptions(tc: TurboPilot, ws: TurboWorkspace, prefill
             durationMs: Date.now() - started,
           });
         } catch (e) {
+          if (abort.signal.aborted) return;
           panel.post({ type: 'dryRunError', message: e instanceof Error ? e.message : String(e), command });
+        } finally {
+          if (dryRunAbort === abort) dryRunAbort = undefined;
         }
         return;
       }

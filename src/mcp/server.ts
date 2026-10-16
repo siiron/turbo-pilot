@@ -1,6 +1,7 @@
 // Minimal MCP (Model Context Protocol) server over stdio exposing Turborepo tools.
 // Usage: node dist/mcp.js --root <monorepo root> [--turbo <path to turbo>]
 import path from 'node:path';
+import { killAllProcesses } from '../core/process';
 import { TurboCli } from '../core/turboCli';
 import { createTools } from './tools';
 
@@ -87,3 +88,11 @@ process.stdin.on('end', async () => {
   await Promise.allSettled([...pending]);
   process.exit(0);
 });
+// Don't leave turbo builds running when the client goes away.
+for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
+  process.on(sig, () => {
+    killAllProcesses();
+    process.exit(0);
+  });
+}
+process.on('exit', () => killAllProcesses());

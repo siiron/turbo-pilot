@@ -14,6 +14,12 @@ export function runsDir(root: string): string {
   return path.join(root, '.turbo', 'runs');
 }
 
+/**
+ * Parsed summaries kept in memory. Each one carries every task's input-file hashes, so in a big
+ * monorepo a single entry can be tens of MB; keep an LRU instead of everything ever listed.
+ */
+const MAX_CACHED = 30;
+
 export class SummaryStore {
   private cache = new Map<string, LoadedSummary>();
 
@@ -21,10 +27,17 @@ export class SummaryStore {
   async load(file: string): Promise<LoadedSummary> {
     const st = await fs.promises.stat(file);
     const hit = this.cache.get(file);
-    if (hit && hit.mtimeMs === st.mtimeMs) return hit;
+    if (hit && hit.mtimeMs === st.mtimeMs) {
+      // Refresh LRU position (Map keeps insertion order).
+      this.cache.delete(file);
+      this.cache.set(file, hit);
+      return hit;
+    }
     const raw = parseRunSummary(await fs.promises.readFile(file, 'utf8'));
     const loaded = { path: file, mtimeMs: st.mtimeMs, raw, view: toView(raw, file) };
+    this.cache.delete(file);
     this.cache.set(file, loaded);
+    while (this.cache.size > MAX_CACHED) this.cache.delete(this.cache.keys().next().value!);
     return loaded;
   }
 
@@ -65,8 +78,8 @@ export class SummaryStore {
   }
 
   /** Most recent older summary (relative to `current`) that ran at least one of the same tasks. */
-  async previousFor(current: LoadedSummary, root: string): Promise<LoadedSummary | undefined> {
-    const { summaries } = await this.list(root, 100);
+  async previousFor(current: LoadedSummary, root: string, listed?: LoadedSummary[]): Promise<LoadedSummary | undefined> {
+    const summaries = listed ?? (await this.list(root, MAX_CACHED)).summaries;
     const ids = new Set(current.view.tasks.map((t) => t.taskId));
     const start = current.view.startTime ?? current.mtimeMs;
     return summaries.find((s) => s.path !== current.path && (s.view.startTime ?? s.mtimeMs) < start && s.view.tasks.some((t) => ids.has(t.taskId)));

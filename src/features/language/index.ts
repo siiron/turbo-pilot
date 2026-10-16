@@ -88,19 +88,27 @@ function readText(file: string): string | undefined {
 
 /** Convert an offset range in a file that may not be open to a vscode.Range. */
 function rangeInText(text: string, start: number, end: number): vscode.Range {
+  // Called once per diagnostic on the same text: index line starts once, then binary-search.
+  if (lineIndex?.text !== text) {
+    const starts = [0];
+    for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) starts.push(i + 1);
+    lineIndex = { text, starts };
+  }
+  const { starts } = lineIndex;
   const pos = (off: number) => {
-    let line = 0;
-    let last = 0;
-    for (let i = 0; i < off && i < text.length; i++) {
-      if (text.charCodeAt(i) === 10) {
-        line++;
-        last = i + 1;
-      }
+    off = Math.min(off, text.length);
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= off) lo = mid;
+      else hi = mid - 1;
     }
-    return new vscode.Position(line, off - last);
+    return new vscode.Position(lo, off - starts[lo]);
   };
   return new vscode.Range(pos(start), pos(end));
 }
+let lineIndex: { text: string; starts: number[] } | undefined;
 
 function scriptLocation(packageJsonPath: string, script: string): vscode.Location | undefined {
   const text = readText(packageJsonPath);
@@ -176,6 +184,9 @@ export function register(tc: TurboPilot): void {
     vscode.workspace.onDidOpenTextDocument(schedule),
     vscode.workspace.onDidChangeTextDocument((e) => schedule(e.document)),
     vscode.workspace.onDidCloseTextDocument((doc) => {
+      const key = doc.uri.toString();
+      clearTimeout(timers.get(key));
+      timers.delete(key);
       // keep diagnostics for files the workspace knows about (re-read from disk)
       if (isTurboJson(doc.uri)) setTimeout(() => analyze(doc.uri), 50);
     }),

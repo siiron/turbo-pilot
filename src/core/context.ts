@@ -39,6 +39,11 @@ export class WorkspaceService implements vscode.Disposable {
   private activeRoot: string | undefined;
   private model: TurboWorkspace | undefined;
   private loading: Promise<TurboWorkspace | undefined> | undefined;
+  private queued: Promise<TurboWorkspace | undefined> | undefined;
+  private queuedRediscover = false;
+  /** JSON of the last published model; unchanged reloads don't notify listeners. */
+  private signature = '';
+  private loaded = false;
   private readonly emitter = new vscode.EventEmitter<TurboWorkspace | undefined>();
   private readonly disposables: vscode.Disposable[] = [this.emitter];
   private refreshTimer: NodeJS.Timeout | undefined;
@@ -53,6 +58,8 @@ export class WorkspaceService implements vscode.Disposable {
     const watcher = vscode.workspace.createFileSystemWatcher('**/{turbo.json,turbo.jsonc,package.json,pnpm-workspace.yaml}');
     const onFs = (uri: vscode.Uri) => {
       if (uri.fsPath.includes(`${path.sep}node_modules${path.sep}`)) return;
+      // No Turborepo here: only a new turbo.json can change that, so skip package.json churn.
+      if (!this.roots.length && !/turbo\.jsonc?$/.test(uri.fsPath)) return;
       if (config('autoRefresh', true)) this.scheduleRefresh();
     };
     watcher.onDidChange(onFs);
@@ -90,36 +97,57 @@ export class WorkspaceService implements vscode.Disposable {
     this.refreshTimer = setTimeout(() => this.refresh(), delay);
   }
 
-  async refresh(rediscover = false): Promise<TurboWorkspace | undefined> {
-    const run = async () => {
-      try {
-        if (rediscover || !this.roots.length) {
-          const folders = vscode.workspace.workspaceFolders ?? [];
-          const found: string[] = [];
-          for (const f of folders) found.push(...(await findTurboRoots(f.uri.fsPath)));
-          this.roots = [...new Set(found)];
-          const remembered = this.memento.get<string>('turboPilot.activeRoot');
-          this.activeRoot = this.roots.find((r) => r === this.activeRoot) ?? this.roots.find((r) => r === remembered) ?? this.roots[0];
-        }
-        this.model = this.activeRoot ? await loadWorkspace(this.activeRoot) : undefined;
-        if (this.model) {
-          this.log.info(`Loaded workspace ${this.model.root}: ${this.model.packages.length} packages, ${this.model.taskNames.length} turbo tasks (${this.model.packageManager})`);
-        }
-      } catch (e) {
-        this.log.error(e);
-        this.model = undefined;
-      }
-      await vscode.commands.executeCommand('setContext', 'turboPilot.hasWorkspace', !!this.model);
-      await vscode.commands.executeCommand('setContext', 'turboPilot.multipleWorkspaces', this.roots.length > 1);
-      this.emitter.fire(this.model);
-      return this.model;
-    };
-    this.loading = run();
+  /**
+   * Reload the model. Loads never overlap: a call made while one is running queues a single
+   * follow-up load (coalescing any further calls), so file-event bursts cannot pile up.
+   * Listeners are only notified when the model actually changed, unless `rediscover` is set.
+   */
+  refresh(rediscover = false): Promise<TurboWorkspace | undefined> {
+    this.queuedRediscover ||= rediscover;
+    if (this.queued) return this.queued;
+    const prev = this.loading ?? Promise.resolve(undefined);
+    const next = prev
+      .catch(() => undefined)
+      .then(() => {
+        this.queued = undefined;
+        const force = this.queuedRediscover;
+        this.queuedRediscover = false;
+        return this.load(force);
+      });
+    this.queued = next;
+    this.loading = next;
+    void next.finally(() => {
+      if (this.loading === next) this.loading = undefined;
+    });
+    return next;
+  }
+
+  private async load(rediscover: boolean): Promise<TurboWorkspace | undefined> {
     try {
-      return await this.loading;
-    } finally {
-      this.loading = undefined;
+      if (rediscover || !this.roots.length) {
+        const folders = vscode.workspace.workspaceFolders ?? [];
+        const found: string[] = [];
+        for (const f of folders) found.push(...(await findTurboRoots(f.uri.fsPath)));
+        this.roots = [...new Set(found)];
+        const remembered = this.memento.get<string>('turboPilot.activeRoot');
+        this.activeRoot = this.roots.find((r) => r === this.activeRoot) ?? this.roots.find((r) => r === remembered) ?? this.roots[0];
+      }
+      this.model = this.activeRoot ? await loadWorkspace(this.activeRoot) : undefined;
+    } catch (e) {
+      this.log.error(e);
+      this.model = undefined;
     }
+    const signature = this.model ? JSON.stringify(this.model) : '';
+    if (!rediscover && this.loaded && signature === this.signature) return this.model;
+    this.loaded = true;
+    this.signature = signature;
+    if (this.model) {
+      this.log.info(`Loaded workspace ${this.model.root}: ${this.model.packages.length} packages, ${this.model.taskNames.length} turbo tasks (${this.model.packageManager})`);
+    }
+    await vscode.commands.executeCommand('setContext', 'turboPilot.hasWorkspace', !!this.model);
+    await vscode.commands.executeCommand('setContext', 'turboPilot.multipleWorkspaces', this.roots.length > 1);
+    this.emitter.fire(this.model);
+    return this.model;
   }
 
   async setActiveRoot(root: string) {
