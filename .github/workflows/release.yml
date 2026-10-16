@@ -1,9 +1,10 @@
 name: Release
 
 # Push a tag like v0.1.0 (matching "version" in package.json) to publish.
-# Publishes to each marketplace whose token secret is configured:
-#   OVSX_PAT  -> Open VSX (used by Cursor, VSCodium, Windsurf, …)
-#   VSCE_PAT  -> Visual Studio Code Marketplace
+# Publishes to:
+#   Open VSX (used by Cursor, VSCodium, Windsurf, …) via trusted publishing (OIDC, no secret).
+#     Requires a trusted publisher on open-vsx.org for siiron/turbo-pilot, workflow release.yml.
+#   Visual Studio Code Marketplace, only when the VSCE_PAT secret is configured.
 # and creates a GitHub Release with the .vsix attached.
 on:
   push:
@@ -16,13 +17,13 @@ on:
         default: true
 
 permissions:
-  contents: write
+  contents: write # GitHub Release
+  id-token: write # OIDC token for Open VSX trusted publishing
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      OVSX_PAT: ${{ secrets.OVSX_PAT }}
       VSCE_PAT: ${{ secrets.VSCE_PAT }}
       PUBLISH: ${{ github.event_name == 'push' || inputs.dry_run == false }}
     steps:
@@ -56,8 +57,8 @@ jobs:
         run: npx vsce package --no-dependencies --out turbo-pilot.vsix
 
       - name: Publish to Open VSX
-        if: env.PUBLISH == 'true' && env.OVSX_PAT != ''
-        run: npx --yes ovsx publish turbo-pilot.vsix -p "$OVSX_PAT"
+        if: env.PUBLISH == 'true'
+        run: npx --yes ovsx@1.2.0 publish turbo-pilot.vsix --trusted-publishing
 
       - name: Publish to VS Code Marketplace
         if: env.PUBLISH == 'true' && env.VSCE_PAT != ''
