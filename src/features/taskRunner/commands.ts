@@ -1,18 +1,27 @@
 import * as vscode from 'vscode';
-import path from 'node:path';
-import { packageFromArg, pickPackage, TaskNode, taskFromArg } from '../../core/args';
+import { packageFromArg, pickPackage, type TaskNode, taskFromArg } from '../../core/args';
 import type { TurboPilot } from '../../core/context';
 import type { RunRecord } from '../../core/taskRunService';
-import { PackageTask, ROOT_PACKAGE, TurboPackage, TurboWorkspace } from '../../core/types';
+import { type PackageTask, ROOT_PACKAGE, type TurboPackage, type TurboWorkspace } from '../../core/types';
 import { getPackageTasks } from '../../core/workspaceLoader';
-import { findScriptKey, findTurboTaskKey, KeyLocation } from './jsonLocator';
+import {
+  type FlowTarget,
+  folderRunSpec,
+  packageGroupForFolder,
+  prefillForPackageTask,
+  prefillFromTaskString,
+  recordIdFromArg,
+  sortPackagesForTask,
+  targetRunSpec,
+  taskNameFromString,
+  type Verb,
+  watchPackageTaskArgs,
+} from './commandLogic';
+import { findScriptKey, findTurboTaskKey, type KeyLocation } from './jsonLocator';
 import type { PackagesTreeProvider } from './packagesTree';
+import { emptyFilter, type RunOptions } from './runArgs';
 import { openRunOptions } from './runOptionsPanel';
-import { emptyFilter, RunOptions } from './runArgs';
 import { affectedEnv, displayInvocation, invocationFor, runPackageTask, runTurboTasks, withDefaultsBeforePassThrough } from './runner';
-import type { RunNode } from './runsTree';
-
-type Verb = 'run' | 'watch';
 
 export function registerCommands(tc: TurboPilot, packagesTree: PackagesTreeProvider): vscode.Disposable[] {
   const cmd = (id: string, fn: (...args: any[]) => unknown) =>
@@ -143,68 +152,86 @@ export function registerCommands(tc: TurboPilot, packagesTree: PackagesTreeProvi
 // Run Task flow (NX Console-like: task → target → run)
 // ---------------------------------------------------------------------------------------------
 
+interface FlowContext {
+  tc: TurboPilot;
+  ws: TurboWorkspace;
+  verb: Verb;
+}
+
+function executePackageTask({ tc, ws, verb }: FlowContext, pkg: TurboPackage, task: PackageTask) {
+  return verb === 'watch' ? watchPackageTask(tc, ws, pkg, task) : runPackageTask(tc, ws, pkg, task);
+}
+
+async function tryRunFolderGroup({ tc, ws, verb }: FlowContext, arg: unknown): Promise<boolean> {
+  if (!(arg instanceof vscode.Uri)) return false;
+  const group = packageGroupForFolder(ws.root, arg.fsPath, ws.packages);
+  if (!group) return false;
+  const title = `${verb === 'watch' ? 'Watch' : 'Run'} a task in ${group.rel}/ (${group.count} packages)`;
+  const name = (await pickTaskNames(ws, { title }))?.[0];
+  if (name) {
+    const spec = folderRunSpec(verb, name, group.rel);
+    await runTurboTasks(tc, ws, spec.args, spec.label);
+  }
+  return true;
+}
+
+async function tryRunDirectArg(ctx: FlowContext, arg: unknown): Promise<boolean> {
+  const isPackageContext = arg instanceof vscode.Uri || (arg as { kind?: unknown } | undefined)?.kind === 'package';
+  if (isPackageContext) {
+    const pkg = packageFromArg(ctx.ws, arg);
+    if (pkg) {
+      const task = await pickPackageTask(ctx.ws, pkg);
+      if (task) await executePackageTask(ctx, pkg, task);
+      return true;
+    }
+  }
+  const resolved = taskFromArg(ctx.ws, arg);
+  if (!resolved) return false;
+  await executePackageTask(ctx, resolved.pkg, resolved.task);
+  return true;
+}
+
+async function pickFlowTarget(ws: TurboWorkspace, verb: Verb, name: string): Promise<FlowTarget | undefined> {
+  const withScript = ws.packages.filter((p) => !p.isRoot && name in p.scripts).length;
+  const base = vscode.workspace.getConfiguration('turboPilot').get('affectedBase') || 'main';
+  type TargetItem = vscode.QuickPickItem & { value: FlowTarget };
+  const items: TargetItem[] = [
+    { label: '$(globe) All packages', description: `turbo ${verb} ${name}`, detail: `${withScript} package${withScript === 1 ? '' : 's'} define a "${name}" script`, value: 'all' },
+    { label: '$(package) Select packages…', description: '--filter', detail: 'Pick one or more packages (dependencies run first, as configured in turbo.json)', value: 'pick' },
+    { label: '$(git-compare) Affected packages', description: '--affected', detail: `Packages changed since ${base} and their dependents`, value: 'affected' },
+    { label: '$(settings-gear) Configure flags & filters…', description: 'Run Options UI', detail: 'Open the form with every turbo flag, filters, dry run and command preview', value: 'options' },
+  ];
+  const pick = await quickPick(items, {
+    title: `${verb === 'watch' ? 'Watch' : 'Run'} "${name}" — target`,
+    step: 2,
+    totalSteps: 2,
+    placeHolder: 'Where should the task run?',
+  });
+  return pick?.value;
+}
+
+async function executeFlowTarget({ tc, ws, verb }: FlowContext, name: string, target: FlowTarget) {
+  if (target === 'options') return openRunOptions(tc, ws, { tasks: [name], watch: verb === 'watch' });
+  const picked = target === 'pick' ? await pickPackages(ws, name) : [];
+  if (target === 'pick' && !picked?.length) return;
+  const spec = targetRunSpec(verb, name, target, picked);
+  const env = target === 'affected' ? affectedEnv() : undefined;
+  return runTurboTasks(tc, ws, spec.args, spec.label, env);
+}
+
 async function runTaskFlow(tc: TurboPilot, verb: Verb, arg: unknown) {
   const ws = await tc.workspace.require();
   if (!ws) return;
+  const ctx: FlowContext = { tc, ws, verb };
+  if (await tryRunFolderGroup(ctx, arg)) return;
+  if (await tryRunDirectArg(ctx, arg)) return;
 
-  // Explorer context menu on a folder that groups packages (e.g. apps/): run a task in all of them.
-  if (arg instanceof vscode.Uri) {
-    const rel = path.relative(ws.root, arg.fsPath).split(path.sep).join('/');
-    const inside = rel && !rel.startsWith('..') ? ws.packages.filter((p) => !p.isRoot && (p.relativePath + '/').startsWith(rel + '/')) : [];
-    const exact = inside.find((p) => p.relativePath === rel);
-    if (inside.length && !exact) {
-      const name = (await pickTaskNames(ws, { title: `${verb === 'watch' ? 'Watch' : 'Run'} a task in ${rel}/ (${inside.length} packages)` }))?.[0];
-      if (name) await runTurboTasks(tc, ws, [verb, name, `--filter=./${rel}/**`], `${verb === 'watch' ? 'watch ' : ''}${name} (${rel}/)`);
-      return;
-    }
-  }
-
-  // Explorer context menu inside a package / Packages view package: run one of that package's tasks.
-  if (arg instanceof vscode.Uri || (arg as any)?.kind === 'package') {
-    const pkg = packageFromArg(ws, arg);
-    if (pkg) {
-      const task = await pickPackageTask(ws, pkg);
-      if (!task) return;
-      if (verb === 'watch') return watchPackageTask(tc, ws, pkg, task);
-      return runPackageTask(tc, ws, pkg, task);
-    }
-  }
-  const resolved = taskFromArg(ws, arg);
-  if (resolved) {
-    if (verb === 'watch') return watchPackageTask(tc, ws, resolved.pkg, resolved.task);
-    return runPackageTask(tc, ws, resolved.pkg, resolved.task);
-  }
-
-  const name = (typeof arg === 'string' && arg) || (await pickTaskNames(ws, { title: verb === 'watch' ? 'Watch Task' : 'Run Task', step: 1 }))?.[0];
+  const title = verb === 'watch' ? 'Watch Task' : 'Run Task';
+  const name = (typeof arg === 'string' && arg) || (await pickTaskNames(ws, { title, step: 1 }))?.[0];
   if (!name) return;
 
-  const withScript = ws.packages.filter((p) => !p.isRoot && name in p.scripts);
-  type Target = vscode.QuickPickItem & { value: 'all' | 'pick' | 'affected' | 'options' };
-  const items: Target[] = [
-    { label: '$(globe) All packages', description: `turbo ${verb} ${name}`, detail: `${withScript.length} package${withScript.length === 1 ? '' : 's'} define a "${name}" script`, value: 'all' },
-    { label: '$(package) Select packages…', description: '--filter', detail: 'Pick one or more packages (dependencies run first, as configured in turbo.json)', value: 'pick' },
-    { label: '$(git-compare) Affected packages', description: '--affected', detail: `Packages changed since ${vscode.workspace.getConfiguration('turboPilot').get('affectedBase') || 'main'} and their dependents`, value: 'affected' },
-    { label: '$(settings-gear) Configure flags & filters…', description: 'Run Options UI', detail: 'Open the form with every turbo flag, filters, dry run and command preview', value: 'options' },
-  ];
-  const target = await quickPick(items, { title: `${verb === 'watch' ? 'Watch' : 'Run'} "${name}" — target`, step: 2, totalSteps: 2, placeHolder: 'Where should the task run?' });
-  if (!target) return;
-
-  const env = target.value === 'affected' ? affectedEnv() : undefined;
-  switch (target.value) {
-    case 'all':
-      return runTurboTasks(tc, ws, [verb, name], verb === 'watch' ? `watch ${name}` : name);
-    case 'affected':
-      return runTurboTasks(tc, ws, [verb, name, '--affected'], `${verb === 'watch' ? 'watch ' : ''}${name} (affected)`, env);
-    case 'options':
-      return openRunOptions(tc, ws, { tasks: [name], watch: verb === 'watch' });
-    case 'pick': {
-      const pkgs = await pickPackages(ws, name);
-      if (!pkgs?.length) return;
-      const filters = pkgs.map((p) => `--filter=${p}`);
-      const label = `${verb === 'watch' ? 'watch ' : ''}${name} (${pkgs.join(', ')})`;
-      return runTurboTasks(tc, ws, [verb, name, ...filters], label);
-    }
-  }
+  const target = await pickFlowTarget(ws, verb, name);
+  if (target) await executeFlowTarget(ctx, name, target);
 }
 
 async function watchPackageTask(tc: TurboPilot, ws: TurboWorkspace, pkg: TurboPackage, task: PackageTask) {
@@ -212,8 +239,7 @@ async function watchPackageTask(tc: TurboPilot, ws: TurboWorkspace, pkg: TurboPa
     void vscode.window.showWarningMessage(`"${task.taskName}" is not defined in turbo.json, so it can't be run with turbo watch.`);
     return;
   }
-  const args = pkg.isRoot ? ['watch', `${ROOT_PACKAGE}#${task.taskName}`] : ['watch', task.taskName, `--filter=${pkg.name}`];
-  return runTurboTasks(tc, ws, args, `watch ${task.taskId}`);
+  return runTurboTasks(tc, ws, watchPackageTaskArgs(pkg, task.taskName), `watch ${task.taskId}`);
 }
 
 function quickPick<T extends vscode.QuickPickItem>(items: T[], opts: { title: string; placeHolder?: string; step?: number; totalSteps?: number }): Promise<T | undefined> {
@@ -268,15 +294,12 @@ async function pickTaskNames(ws: TurboWorkspace, opts: { many?: boolean; title: 
 }
 
 async function pickPackages(ws: TurboWorkspace, task: string): Promise<string[] | undefined> {
-  const items = ws.packages
-    .filter((p) => !p.isRoot)
-    .map((p) => ({
-      label: `$(package) ${p.name}`,
-      name: p.name,
-      description: p.relativePath,
-      detail: p.scripts[task] ? p.scripts[task] : `no "${task}" script (dependencies may still run)`,
-    }))
-    .sort((a, b) => Number(!ws.packages.find((p) => p.name === a.name)!.scripts[task]) - Number(!ws.packages.find((p) => p.name === b.name)!.scripts[task]));
+  const items = sortPackagesForTask(ws.packages, task).map((p) => ({
+    label: `$(package) ${p.name}`,
+    name: p.name,
+    description: p.relativePath,
+    detail: p.scripts[task] ? p.scripts[task] : `no "${task}" script (dependencies may still run)`,
+  }));
   const picks = await vscode.window.showQuickPick(items, { canPickMany: true, title: `Run "${task}" — select packages`, placeHolder: 'Select one or more packages', matchOnDescription: true });
   return picks?.map((p) => p.name);
 }
@@ -315,30 +338,19 @@ function isTaskNode(arg: unknown): arg is TaskNode {
 /** Task name from a TaskNode, "task" or "pkg#task" string. */
 function taskNameOf(arg: unknown): string | undefined {
   if (isTaskNode(arg)) return arg.task.taskName;
-  if (typeof arg === 'string' && arg) return arg.includes('#') ? arg.slice(arg.lastIndexOf('#') + 1) : arg;
-  return undefined;
+  return typeof arg === 'string' && arg ? taskNameFromString(arg) : undefined;
 }
 
 function prefillForTask(pkg: TurboPackage, task: PackageTask): Partial<RunOptions> {
-  if (pkg.isRoot) return { tasks: [`${ROOT_PACKAGE}#${task.taskName}`], scope: 'all' };
-  return { tasks: [task.taskName], scope: 'filter', filter: { ...emptyFilter(), packages: [pkg.name] } };
+  return prefillForPackageTask(pkg, task.taskName);
 }
 
 function prefillFromArg(ws: TurboWorkspace, arg: unknown): Partial<RunOptions> {
   const resolved = taskFromArg(ws, arg);
   if (resolved) return prefillForTask(resolved.pkg, resolved.task);
-  if (typeof arg === 'string' && arg) {
-    if (arg.includes('#')) {
-      const idx = arg.lastIndexOf('#');
-      const pkgName = arg.slice(0, idx);
-      if (pkgName === ROOT_PACKAGE) return { tasks: [arg], scope: 'all' };
-      return { tasks: [arg.slice(idx + 1)], scope: 'filter', filter: { ...emptyFilter(), packages: [pkgName] } };
-    }
-    return { tasks: [arg], scope: 'all' };
-  }
+  if (typeof arg === 'string' && arg) return prefillFromTaskString(arg);
   const pkg = arg ? packageFromArg(ws, arg) : undefined;
-  if (pkg && !pkg.isRoot) return { scope: 'filter', filter: { ...emptyFilter(), packages: [pkg.name] } };
-  return {};
+  return pkg && !pkg.isRoot ? { scope: 'filter', filter: { ...emptyFilter(), packages: [pkg.name] } } : {};
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -383,8 +395,7 @@ async function fileHasTaskKey(file: string, key: string): Promise<boolean> {
 // ---------------------------------------------------------------------------------------------
 
 function recordFromArg(tc: TurboPilot, arg: unknown): RunRecord | undefined {
-  const a = arg as any;
-  const id: string | undefined = a?.kind === 'run' ? (a as RunNode).rec.id : typeof a?.id === 'string' ? a.id : typeof a === 'string' ? a : undefined;
+  const id = recordIdFromArg(arg);
   return id ? tc.runs.all.find((r) => r.id === id) : undefined;
 }
 
