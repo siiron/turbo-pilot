@@ -1,0 +1,32 @@
+---
+description: VS Code webview theming, contrast, and lifecycle conventions for Turbo Pilot
+globs: src/webviews/**
+alwaysApply: false
+---
+
+# Webview Conventions
+
+## Light and Dark Theme Contrast
+
+- Always pair explicit background colors with explicit foreground colors using VS Code theme variables or shared `--tc-*` tokens from `src/webviews/shared/base.css`.
+- Avoid `var(--vscode-textCodeBlock-background)` without verifying contrast in both light and dark themes; prefer `var(--tc-card-bg)` with `color: var(--vscode-foreground)` for command previews and code blocks.
+- Avoid hard-coded hex colors for text, borders, or surfaces unless derived from theme variables.
+
+```css
+/* ✅ GOOD: readable in both light and dark themes */
+.preview-bar {
+  background: var(--tc-card-bg);
+  color: var(--vscode-foreground);
+  border: 1px solid var(--tc-border);
+}
+
+/* ❌ BAD: background can flip to bright white while text stays light */
+.preview-bar {
+  background: var(--vscode-textCodeBlock-background);
+}
+```
+
+## DOM and Lifecycle
+
+- Build elements with the shared `h(...)` helper in `src/webviews/shared/vscode.ts`; never interpolate untrusted strings into `innerHTML`.
+- Keep state serializable via `vscode.setState` / `vscode.getState` so panels can restore cleanly without requiring `retainContextWhenHidden: true`.
