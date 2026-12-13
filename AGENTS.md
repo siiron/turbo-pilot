@@ -41,11 +41,12 @@ Always use `npm` (`package-lock.json` is the lockfile):
 npm run typecheck        # tsc --noEmit -p .
 npm run lint             # biome lint .
 npm run check:dead-code  # fallow dead-code --format compact
+npm run audit:pr         # fallow audit --base origin/main (new complexity, dupes & dead code in changed files)
 npm test                 # vitest run
 npm run build            # node esbuild.mjs
 ```
 
-Run `npm run test:e2e` when changing activation, commands, tree views, or VS Code API integration.
+Run `npm run test:e2e` when changing activation, commands, tree views, or VS Code API integration. Keep PRs focused (do not mix large refactors with feature/bug changes) and make sure `npm run audit:pr` passes so changed files do not introduce new complexity, duplication, or dead code.
 
 ## Git & Pull Request Conventions
 

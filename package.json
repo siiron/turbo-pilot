@@ -700,6 +700,7 @@
     "lint": "biome lint .",
     "format": "biome format --write .",
     "check:dead-code": "fallow dead-code --format compact",
+    "audit:pr": "fallow audit --base origin/main",
     "test": "vitest run",
     "test:e2e": "node ./test/e2e/runTests.mjs",
     "package": "vsce package --no-dependencies",
