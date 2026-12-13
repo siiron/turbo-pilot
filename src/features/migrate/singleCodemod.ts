@@ -52,7 +52,7 @@ export async function runSingleCodemod(svc: MigrateService, nameArg?: string) {
   }
 
   if (action.id === 'preview') {
-    let res;
+    let res: Awaited<ReturnType<typeof previewInSandbox>>;
     try {
       res = await vscode.window.withProgress(
         { location: vscode.ProgressLocation.Notification, title: `Dry run: ${codemod}`, cancellable: true },
