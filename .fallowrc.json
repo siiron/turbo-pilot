@@ -20,7 +20,7 @@
     "unused-dependencies": "error",
     "unlisted-dependencies": "error",
     "unresolved-imports": "error",
-    "unused-exports": "warn",
+    "unused-exports": "error",
     "unused-types": "off",
     "unused-class-members": "off",
     "duplicate-exports": "off",

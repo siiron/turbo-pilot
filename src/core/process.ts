@@ -27,7 +27,7 @@ export interface SpawnResult {
 const isWindows = process.platform === 'win32';
 
 /** Quote one argument for the platform shell (cmd.exe on Windows, sh elsewhere). */
-export function quoteArg(arg: string): string {
+function quoteArg(arg: string): string {
   if (arg === '') return '""';
   if (/^[\w@%+=:,./#^\-*!~]+$/.test(arg)) return arg;
   if (isWindows) return `"${arg.replace(/"/g, '\\"')}"`;

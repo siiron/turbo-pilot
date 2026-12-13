@@ -14,7 +14,7 @@
 // top-level form `turbo gen <name> --args …` is used.
 import type { GeneratorInfo, PromptChoice, PromptInfo, WorkspaceGenOptions } from './types';
 
-export const SUPPORTED_TYPES = new Set(['input', 'password', 'number', 'confirm', 'list', 'rawlist', 'expand', 'checkbox', 'editor']);
+const SUPPORTED_TYPES = new Set(['input', 'password', 'number', 'confirm', 'list', 'rawlist', 'expand', 'checkbox', 'editor']);
 const RESERVED_NAMES = new Set(['run', 'r', 'workspace', 'w', 'help']);
 
 export type Answer = string | number | boolean | number[] | undefined;
@@ -222,7 +222,7 @@ export function packageBaseName(name: string): string {
   return (n.startsWith('@') && n.includes('/') ? n.slice(n.indexOf('/') + 1) : n).replace(/[^\w.-]+/g, '-');
 }
 
-export function globToRegExp(glob: string): RegExp {
+function globToRegExp(glob: string): RegExp {
   const g = glob.replace(/^\.\//, '').replace(/\/+$/, '');
   let re = '';
   for (let i = 0; i < g.length; i++) {

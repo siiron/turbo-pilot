@@ -28,7 +28,7 @@ export type RunSummaryInMsg =
   | { type: 'openJson' }
   | { type: 'revealDir'; taskId: string };
 
-export function runOption(s: LoadedSummary): RunOption {
+function runOption(s: LoadedSummary): RunOption {
   const v = s.view;
   const when = v.startTime ? `${new Date(v.startTime).toLocaleString()} (${timeAgo(v.startTime)})` : '';
   return { path: s.path, id: v.id, label: `${v.shortCommand || v.command} — ${when}`, startTime: v.startTime };

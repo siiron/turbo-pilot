@@ -167,7 +167,7 @@ export class PackagesTreeProvider implements vscode.TreeDataProvider<PackagesTre
   }
 }
 
-export function taskTooltip(tc: TurboPilot, pkg: TurboPackage, task: PackageTask): vscode.MarkdownString {
+function taskTooltip(tc: TurboPilot, pkg: TurboPackage, task: PackageTask): vscode.MarkdownString {
   const ws = tc.workspace.current;
   const md = new vscode.MarkdownString(undefined, true);
   md.supportThemeIcons = true;

@@ -14,7 +14,7 @@ import {
   TurboWorkspace,
 } from './types';
 
-export function toPosix(p: string): string {
+function toPosix(p: string): string {
   return p.split(path.sep).join('/');
 }
 
@@ -27,7 +27,7 @@ export function readJsonc<T = any>(file: string): T | undefined {
 }
 
 /** A turbo.json is a root config when it does not "extends" another config. */
-export function isRootTurboJson(file: string): boolean {
+function isRootTurboJson(file: string): boolean {
   const json = readJsonc<TurboJson>(file);
   return !!json && !Array.isArray(json.extends);
 }
@@ -60,7 +60,7 @@ export async function findTurboRoots(dir: string, maxDepth = 3): Promise<string[
   return result;
 }
 
-export function detectPackageManager(root: string, rootPkg: any): PackageManager {
+function detectPackageManager(root: string, rootPkg: any): PackageManager {
   const declared = typeof rootPkg?.packageManager === 'string' ? rootPkg.packageManager.split('@')[0] : '';
   if (['npm', 'pnpm', 'yarn', 'bun'].includes(declared)) return declared as PackageManager;
   if (fs.existsSync(path.join(root, 'pnpm-lock.yaml')) || fs.existsSync(path.join(root, 'pnpm-workspace.yaml'))) return 'pnpm';
@@ -167,12 +167,12 @@ export async function loadWorkspace(root: string): Promise<TurboWorkspace> {
   };
 }
 
-export function getTaskDefinitions(ws: TurboWorkspace): Record<string, TurboTaskDefinition> {
+function getTaskDefinitions(ws: TurboWorkspace): Record<string, TurboTaskDefinition> {
   return ws.turboJson.tasks ?? ws.turboJson.pipeline ?? {};
 }
 
 /** Look up the effective definition for pkg#task ("pkg#task" key wins over "task"). */
-export function resolveTaskDefinition(
+function resolveTaskDefinition(
   ws: TurboWorkspace,
   packageName: string,
   taskName: string,

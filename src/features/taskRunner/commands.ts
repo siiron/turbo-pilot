@@ -345,7 +345,7 @@ function prefillFromArg(ws: TurboWorkspace, arg: unknown): Partial<RunOptions> {
 // Go to definition
 // ---------------------------------------------------------------------------------------------
 
-export async function goToTaskDefinition(ws: TurboWorkspace, pkg: TurboPackage, task: PackageTask) {
+async function goToTaskDefinition(ws: TurboWorkspace, pkg: TurboPackage, task: PackageTask) {
   const open = async (file: string, find: (text: string) => KeyLocation | undefined) => {
     const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
     const loc = find(doc.getText());

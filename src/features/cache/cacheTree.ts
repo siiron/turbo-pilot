@@ -49,7 +49,7 @@ function relPath(root: string, p: string): string {
   return !rel || rel.startsWith('..') || path.isAbsolute(rel) ? p : rel.replace(/\\/g, '/');
 }
 
-export function taskIcon(t: TaskView): vscode.ThemeIcon {
+function taskIcon(t: TaskView): vscode.ThemeIcon {
   switch (t.status) {
     case 'HIT':
       return ico('database', 'charts.green');
@@ -62,7 +62,7 @@ export function taskIcon(t: TaskView): vscode.ThemeIcon {
   }
 }
 
-export function taskDescription(t: TaskView): string {
+function taskDescription(t: TaskView): string {
   const parts: string[] = [];
   if (t.status === 'HIT') parts.push(`cache hit${t.cacheSource ? ` (${t.cacheSource.toLowerCase()})` : ''}`);
   else if (t.status === 'FAILED') parts.push(`failed${t.exitCode !== undefined ? ` · exit ${t.exitCode}` : ''}`);

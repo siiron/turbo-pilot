@@ -11,14 +11,14 @@ import { displayTurboCommand, runTurboTasks, turboPrefix, withDefaultsBeforePass
 const STORAGE_PREFIX = 'turboPilot.runOptions:';
 
 /** Persist options per task set (workspaceState). */
-export function saveOptions(tc: TurboPilot, options: RunOptions) {
+function saveOptions(tc: TurboPilot, options: RunOptions) {
   const key = optionsKey(options.tasks);
   if (!key) return;
   const toSave: RunOptions = { ...options, flags: compactFlags(options.flags) };
   void tc.extension.workspaceState.update(STORAGE_PREFIX + key, toSave);
 }
 
-export function loadOptions(tc: TurboPilot, tasks: string[]): RunOptions | undefined {
+function loadOptions(tc: TurboPilot, tasks: string[]): RunOptions | undefined {
   const key = optionsKey(tasks);
   if (!key) return undefined;
   const saved = tc.extension.workspaceState.get<RunOptions>(STORAGE_PREFIX + key);

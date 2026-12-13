@@ -13,8 +13,8 @@ export type Measure = (label: string, bold?: boolean) => number;
 const NODE_PAD = 28;
 const MIN_W = 60;
 
-export const folderNodeId = (folder: string) => `folder:${folder}`;
-export const packageGroupId = (pkg: string) => `pkg:${pkg}`;
+const folderNodeId = (folder: string) => `folder:${folder}`;
+const packageGroupId = (pkg: string) => `pkg:${pkg}`;
 
 export interface PackageElementOptions {
   groupByFolder: boolean;
@@ -65,7 +65,7 @@ export interface TaskElementOptions {
   measure: Measure;
 }
 
-export function taskStatusClass(t: { cacheDisabled: boolean; cacheStatus: string }): string {
+function taskStatusClass(t: { cacheDisabled: boolean; cacheStatus: string }): string {
   if (t.cacheDisabled) return 'nocache';
   return t.cacheStatus === 'HIT' ? 'hit' : 'miss';
 }

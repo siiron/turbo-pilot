@@ -13,7 +13,7 @@ export interface CodemodInfo {
 }
 
 /** The transform that `@turbo/codemod migrate` always runs last (it no-ops below 2.7.5). */
-export const VERSIONED_SCHEMA_TRANSFORM = 'update-versioned-schema-json';
+const VERSIONED_SCHEMA_TRANSFORM = 'update-versioned-schema-json';
 
 /**
  * Static fallback table generated from @turbo/codemod@2.11.8 (dist/transforms/*.js metadata:
@@ -47,7 +47,7 @@ export const FALLBACK_CODEMODS: CodemodInfo[] = [
   },
 ];
 
-export const DOCS_BASE = 'https://turborepo.com/docs/reference/turbo-codemod';
+const DOCS_BASE = 'https://turborepo.com/docs/reference/turbo-codemod';
 export const UPGRADE_GUIDE_URL = 'https://turborepo.com/docs/crafting-your-repository/upgrading';
 export const RELEASES_URL = 'https://github.com/vercel/turborepo/releases';
 

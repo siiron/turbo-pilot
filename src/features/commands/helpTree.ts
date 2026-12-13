@@ -3,7 +3,7 @@ import type { TurboPilot } from '../../core/context';
 
 export const EXTENSION_ID = 'siiron.turbo-pilot';
 
-export const DOC_LINKS: Array<{ label: string; url: string; icon: string }> = [
+const DOC_LINKS: Array<{ label: string; url: string; icon: string }> = [
   { label: 'Turborepo Documentation', url: 'https://turborepo.com/docs', icon: 'book' },
   { label: 'turbo.json Reference', url: 'https://turborepo.com/docs/reference/configuration', icon: 'json' },
   { label: 'CLI Reference', url: 'https://turborepo.com/docs/reference', icon: 'terminal' },

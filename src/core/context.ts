@@ -8,7 +8,7 @@ import { TaskRunService } from './taskRunService';
 
 export { config };
 
-export class Logger implements vscode.Disposable {
+class Logger implements vscode.Disposable {
   readonly channel = vscode.window.createOutputChannel('Turbo Pilot', { log: true });
   info(msg: string) {
     this.channel.info(msg);
@@ -31,7 +31,7 @@ export class Logger implements vscode.Disposable {
  * Discovers Turborepo roots in the open folders, keeps an "active" workspace model
  * up to date and notifies listeners on change.
  */
-export class WorkspaceService implements vscode.Disposable {
+class WorkspaceService implements vscode.Disposable {
   private roots: string[] = [];
   private activeRoot: string | undefined;
   private model: TurboWorkspace | undefined;
