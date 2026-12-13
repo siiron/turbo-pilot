@@ -1,0 +1,69 @@
+name: Bug report
+description: Report something that is not working in Turbo Pilot
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please check [existing issues](https://github.com/siiron/turbo-pilot/issues) first, and **do not paste tokens or secrets** into logs.
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: A clear summary of the bug and what you expected to happen instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Minimal steps to trigger the issue.
+      placeholder: |
+        1. Open a Turborepo workspace
+        2. Run '...'
+        3. See error
+    validations:
+      required: true
+
+  - type: dropdown
+    id: editor
+    attributes:
+      label: Editor
+      options:
+        - VS Code
+        - Cursor
+        - VSCodium
+        - Windsurf
+        - Other
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Turbo Pilot, Editor, Turborepo (`turbo --version`), and package manager (npm / pnpm / yarn / bun).
+      placeholder: "Turbo Pilot 0.1.0, Cursor 0.x, turbo 2.x, pnpm 10.x"
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Output log
+      description: "Run `Turbo: Show Output Log` from the Command Palette and paste any relevant lines (remove any secrets or private paths)."
+      render: text
