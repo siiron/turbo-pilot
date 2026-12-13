@@ -297,17 +297,32 @@ export function register(tc: TurboPilot): void {
     ),
   );
 
+  const resolveTurboRefAt = (doc: vscode.TextDocument, position: vscode.Position) => {
+    const ws = current();
+    if (!ws) return undefined;
+    const info = fileInfo(ws, doc.uri.fsPath);
+    if (!info) return undefined;
+    const text = doc.getText();
+    const ref = refAtOffset(text, doc.offsetAt(position));
+    return ref ? { ws, info, text, ref } : undefined;
+  };
+
+  const resolvePackageScriptAt = (doc: vscode.TextDocument, position: vscode.Position) => {
+    const ws = current();
+    if (!ws) return undefined;
+    const script = scriptAtOffset(doc.getText(), doc.offsetAt(position));
+    if (!script) return undefined;
+    const pkg = ws.packages.find((p) => samePath(p.packageJsonPath, doc.uri.fsPath));
+    return pkg ? { ws, script, pkg } : undefined;
+  };
+
   // ---------------------------------------------------------------- hover
   ctx.subscriptions.push(
     vscode.languages.registerHoverProvider(TURBO_SELECTOR, {
       provideHover(doc, position) {
-        const ws = current();
-        if (!ws) return undefined;
-        const info = fileInfo(ws, doc.uri.fsPath);
-        if (!info) return undefined;
-        const text = doc.getText();
-        const ref = refAtOffset(text, doc.offsetAt(position));
-        if (!ref) return undefined;
+        const hit = resolveTurboRefAt(doc, position);
+        if (!hit) return undefined;
+        const { ws, info, text, ref } = hit;
         const model = toModel(ws);
         const md = new vscode.MarkdownString(undefined, true);
         md.isTrusted = false;
@@ -336,12 +351,9 @@ export function register(tc: TurboPilot): void {
     }),
     vscode.languages.registerHoverProvider(PACKAGE_SELECTOR, {
       provideHover(doc, position) {
-        const ws = current();
-        if (!ws) return undefined;
-        const script = scriptAtOffset(doc.getText(), doc.offsetAt(position));
-        if (!script) return undefined;
-        const pkg = ws.packages.find((p) => samePath(p.packageJsonPath, doc.uri.fsPath));
-        if (!pkg) return undefined;
+        const hit = resolvePackageScriptAt(doc, position);
+        if (!hit) return undefined;
+        const { ws, script, pkg } = hit;
         const md = new vscode.MarkdownString();
         const located = locateTurboDefinition(ws, pkg.name, script.name, pkg.turboJsonPath);
         if (!located.length) {
@@ -371,13 +383,9 @@ export function register(tc: TurboPilot): void {
   ctx.subscriptions.push(
     vscode.languages.registerDefinitionProvider(TURBO_SELECTOR, {
       provideDefinition(doc, position) {
-        const ws = current();
-        if (!ws) return undefined;
-        const info = fileInfo(ws, doc.uri.fsPath);
-        if (!info) return undefined;
-        const text = doc.getText();
-        const ref = refAtOffset(text, doc.offsetAt(position));
-        if (!ref) return undefined;
+        const hit = resolveTurboRefAt(doc, position);
+        if (!hit) return undefined;
+        const { ws, info, text, ref } = hit;
         const origin = new vscode.Range(doc.positionAt(ref.start), doc.positionAt(ref.end));
         if (ref.kind === 'extends') {
           if (ref.value !== ROOT_PACKAGE) return undefined;
@@ -403,12 +411,9 @@ export function register(tc: TurboPilot): void {
     }),
     vscode.languages.registerDefinitionProvider(PACKAGE_SELECTOR, {
       provideDefinition(doc, position) {
-        const ws = current();
-        if (!ws) return undefined;
-        const script = scriptAtOffset(doc.getText(), doc.offsetAt(position));
-        if (!script) return undefined;
-        const pkg = ws.packages.find((p) => samePath(p.packageJsonPath, doc.uri.fsPath));
-        if (!pkg) return undefined;
+        const hit = resolvePackageScriptAt(doc, position);
+        if (!hit) return undefined;
+        const { ws, script, pkg } = hit;
         const origin = new vscode.Range(doc.positionAt(script.start), doc.positionAt(script.end));
         return locateTurboDefinition(ws, pkg.name, script.name, pkg.turboJsonPath).map((l) => ({
           originSelectionRange: origin,

@@ -545,19 +545,23 @@ function packageSidebar(): HTMLElement[] {
         renderGraph();
       },
     ),
-    h(
-      'div',
-      { class: 'gv-inline' },
-      h('label', null, 'Layout'),
-      h(
-        'div',
-        { class: 'gv-segmented' },
-        h('button', { class: ui.direction === 'TB' ? 'active' : '', onclick: () => setDirection('TB') }, icon('arrow-down'), 'Top-down'),
-        h('button', { class: ui.direction === 'LR' ? 'active' : '', onclick: () => setDirection('LR') }, icon('arrow-right'), 'Left-right'),
-      ),
-    ),
+    layoutDirectionControl(),
   );
   return [list, ...(affectedSection ? [affectedSection] : []), focus, trace, display];
+}
+
+function layoutDirectionControl() {
+  return h(
+    'div',
+    { class: 'gv-inline' },
+    h('label', null, 'Layout'),
+    h(
+      'div',
+      { class: 'gv-segmented' },
+      h('button', { class: ui.direction === 'TB' ? 'active' : '', onclick: () => setDirection('TB') }, icon('arrow-down'), 'Top-down'),
+      h('button', { class: ui.direction === 'LR' ? 'active' : '', onclick: () => setDirection('LR') }, icon('arrow-right'), 'Left-right'),
+    ),
+  );
 }
 
 function kindColor(p: GraphPackage) {
@@ -690,17 +694,7 @@ function taskSidebar(): HTMLElement[] {
       renderToolbar();
       renderGraph();
     }),
-    h(
-      'div',
-      { class: 'gv-inline' },
-      h('label', null, 'Layout'),
-      h(
-        'div',
-        { class: 'gv-segmented' },
-        h('button', { class: ui.direction === 'TB' ? 'active' : '', onclick: () => setDirection('TB') }, icon('arrow-down'), 'Top-down'),
-        h('button', { class: ui.direction === 'LR' ? 'active' : '', onclick: () => setDirection('LR') }, icon('arrow-right'), 'Left-right'),
-      ),
-    ),
+    layoutDirectionControl(),
   );
   return [tasksSection, packagesSection, actions, display];
 }

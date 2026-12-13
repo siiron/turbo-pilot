@@ -177,6 +177,7 @@ h3 {
 
 input[type='text'],
 input[type='number'],
+input[type='password'],
 input:not([type]),
 select,
 textarea {

@@ -1,6 +1,10 @@
 // Pure helpers for Turborepo run summaries (`turbo run --summarize` -> .turbo/runs/<id>.json).
 // No vscode import: unit tested with vitest.
 import path from 'node:path';
+import type { TurboTaskMeta } from '../../core/types';
+import { formatDuration } from './format';
+
+export { formatDuration };
 
 export interface RawEnvVars {
   specified?: { env?: string[] | null; passThroughEnv?: string[] | null };
@@ -9,7 +13,7 @@ export interface RawEnvVars {
   passthrough?: string[] | null;
 }
 
-export interface RawTaskSummary {
+export interface RawTaskSummary extends Partial<TurboTaskMeta> {
   taskId: string;
   task: string;
   package: string;
@@ -17,19 +21,6 @@ export interface RawTaskSummary {
   inputs?: Record<string, string>;
   hashOfExternalDependencies?: string;
   cache?: { local?: boolean; remote?: boolean; status?: string; source?: string; timeSaved?: number; sha?: string };
-  command?: string;
-  cliArguments?: string[];
-  outputs?: string[] | null;
-  excludedOutputs?: string[] | null;
-  logFile?: string;
-  directory?: string;
-  dependencies?: string[];
-  dependents?: string[];
-  with?: string[];
-  resolvedTaskDefinition?: Record<string, unknown>;
-  expandedOutputs?: string[];
-  framework?: string;
-  envMode?: string;
   environmentVariables?: RawEnvVars;
   execution?: { startTime?: number; endTime?: number; exitCode?: number; error?: string };
 }
@@ -254,17 +245,6 @@ export function toView(raw: RawRunSummary, summaryPath: string): RunSummaryView 
 
 // ---------------------------------------------------------------------------
 // Formatting
-
-export function formatDuration(ms: number | undefined): string {
-  if (ms === undefined || !isFinite(ms)) return '–';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const s = ms / 1000;
-  if (s < 60) return `${s < 10 ? s.toFixed(2) : s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  const rs = Math.round(s % 60);
-  if (m < 60) return `${m}m ${rs}s`;
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
-}
 
 export function timeAgo(ts: number | undefined, now = Date.now()): string {
   if (!ts) return '';

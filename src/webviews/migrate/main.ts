@@ -574,13 +574,7 @@ function apply(m: ViewModel) {
           })
         : null,
     ],
-    sel.length
-      ? h(
-          'ul',
-          { class: 'mg-apply-list' },
-          sel.map((c) => h('li', null, pill(c.status), h('span', { class: 'mono' }, c.name), c.files?.length && c.status === 'applied' ? h('span', { class: 'mg-files-inline' }, c.files.map((f) => fileChip(undefined, f, false))) : null, c.error ? h('div', { class: 'mg-error mono' }, c.error) : null)),
-        )
-      : null,
+    sel.length ? codemodStatusList(sel, true) : null,
   );
   const canInstall = !busy && (!sel.length || s.applyStatus === 'succeeded') && !!m.installCommand;
   const install = stepRow(
@@ -674,9 +668,31 @@ function summary(m: ViewModel) {
       'section',
       { class: 'tc-card' },
       h('h2', null, icon('checklist'), ' Codemods'),
-      sel.length ? h('ul', { class: 'mg-apply-list' }, sel.map((c) => h('li', null, pill(c.status), h('span', { class: 'mono' }, c.name), c.error ? h('div', { class: 'mg-error mono' }, c.error) : null))) : h('div', { class: 'tc-muted' }, 'No codemods were run.'),
+      sel.length ? codemodStatusList(sel, false) : h('div', { class: 'tc-muted' }, 'No codemods were run.'),
     ),
     footer(btn('Back', () => goto('apply'), { secondary: true, icon: 'arrow-left' }), h('span', { class: 'spacer' }), m.releaseNotesUrl ? btn('Release Notes', () => openExternal(m.releaseNotesUrl!), { secondary: true, icon: 'link-external' }) : null, btn('New Migration', () => send({ type: 'reset' }), { icon: 'add', secondary: true })),
+  );
+}
+
+function codemodFilesInline(c: CodemodEntry): HTMLElement | null {
+  if (!c.files?.length || c.status !== 'applied') return null;
+  return h('span', { class: 'mg-files-inline' }, c.files.map((f) => fileChip(undefined, f, false)));
+}
+
+function codemodStatusList(items: CodemodEntry[], showFiles: boolean) {
+  return h(
+    'ul',
+    { class: 'mg-apply-list' },
+    items.map((c) =>
+      h(
+        'li',
+        null,
+        pill(c.status),
+        h('span', { class: 'mono' }, c.name),
+        showFiles ? codemodFilesInline(c) : null,
+        c.error ? h('div', { class: 'mg-error mono' }, c.error) : null,
+      ),
+    ),
   );
 }
 

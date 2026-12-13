@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { extractJson, spawnProcess, SpawnOptions, SpawnResult, toCommandLine } from './process';
-import { PackageManager } from './types';
+import type { PackageManager, TurboTaskMeta } from './types';
 
 export interface TurboInvocation {
   /** Executable, e.g. "C:\\repo\\node_modules\\.bin\\turbo.cmd", "turbo" or "npx". */
@@ -133,7 +133,7 @@ export class TurboCli {
   }
 }
 
-export interface DryRunTask {
+export interface DryRunTask extends TurboTaskMeta {
   taskId: string;
   task: string;
   package: string;
@@ -141,19 +141,6 @@ export interface DryRunTask {
   inputs: Record<string, string>;
   hashOfExternalDependencies: string;
   cache: { local: boolean; remote: boolean; status: 'HIT' | 'MISS' | string; source?: string; timeSaved: number };
-  command: string;
-  cliArguments: string[];
-  outputs: string[] | null;
-  excludedOutputs: string[] | null;
-  logFile: string;
-  directory: string;
-  dependencies: string[];
-  dependents: string[];
-  with?: string[];
-  resolvedTaskDefinition: Record<string, unknown>;
-  expandedOutputs: string[];
-  framework: string;
-  envMode: string;
   environmentVariables: Record<string, unknown>;
 }
 
