@@ -1,0 +1,29 @@
+{
+  "$schema": "https://fallow.tools/schema.json",
+  "entry": [
+    "src/mcp/server.ts",
+    "src/webviews/*/main.ts",
+    "esbuild.mjs",
+    "scripts/*.mjs",
+    "test/e2e/runTests.mjs",
+    "test/e2e/suite/index.cjs"
+  ],
+  "ignorePatterns": [
+    "fixtures/**",
+    ".vscode-test/**"
+  ],
+  "ignoreDependencies": [
+    "@vscode/codicons"
+  ],
+  "rules": {
+    "unused-files": "error",
+    "unused-dependencies": "error",
+    "unlisted-dependencies": "error",
+    "unresolved-imports": "error",
+    "unused-exports": "warn",
+    "unused-types": "off",
+    "unused-class-members": "off",
+    "duplicate-exports": "off",
+    "circular-dependencies": "warn"
+  }
+}

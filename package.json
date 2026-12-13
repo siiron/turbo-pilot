@@ -697,6 +697,9 @@
     "build": "node esbuild.mjs",
     "watch": "node esbuild.mjs --watch",
     "typecheck": "tsc --noEmit -p .",
+    "lint": "biome lint .",
+    "format": "biome format --write .",
+    "check:dead-code": "fallow dead-code --format compact",
     "test": "vitest run",
     "test:e2e": "node ./test/e2e/runTests.mjs",
     "package": "vsce package --no-dependencies",
@@ -713,13 +716,15 @@
     "yaml": "^2.9.1"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.11",
     "@types/cytoscape": "^3.21.9",
     "@types/node": "^22.20.5",
     "@types/semver": "^7.8.0",
     "@types/vscode": "^1.90.0",
     "@vscode/test-electron": "^3.1.0",
-    "@vscode/vsce": "^4.0.0",
+    "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
+    "fallow": "3.58.0",
     "typescript": "^5.9.3",
     "vitest": "^5.0.5"
   },
