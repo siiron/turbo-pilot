@@ -20,6 +20,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -46,6 +48,10 @@ jobs:
 
       - name: Dead code check
         run: npm run check:dead-code
+
+      - name: Fallow PR audit
+        if: github.event_name == 'pull_request' && runner.os == 'Linux'
+        run: npx fallow audit --base "origin/${{ github.base_ref }}"
 
       - name: Unit tests
         run: npm test
