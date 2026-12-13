@@ -13,6 +13,15 @@ import {
 } from '../../src/features/graph/algorithms';
 import { buildPackageElements, buildTaskElements, structureKey } from '../../src/features/graph/elements';
 import {
+  affectedNames,
+  affectedReason,
+  createGraphState,
+  exportPngFilename,
+  kindColor,
+  pruneUiForWorkspace,
+} from '../../src/webviews/graph/state';
+import type { GraphTheme } from '../../src/webviews/graph/theme';
+import {
   affectedQuery,
   buildPackageGraphModel,
   buildTaskGraphModel,
@@ -202,5 +211,46 @@ describe('graph model', () => {
     ]);
     expect(parseAffected(null)).toEqual([]);
     expect(describeAffectedReason('SomethingNew')).toBe('Something New');
+  });
+});
+
+describe('graph webview state helpers', () => {
+  const theme = { app: '#111', pkg: '#222', root: '#333' } as GraphTheme;
+
+  it('prunes stale package, focus, trace, and task references on workspace reload', async () => {
+    const ws = await loadWorkspace(fixture);
+    const model = buildPackageGraphModel(ws, (n) => {
+      const pkg = ws.packages.find((p) => p.name === n);
+      return pkg ? getPackageTasks(ws, pkg) : [];
+    });
+    const state = createGraphState(theme, {
+      hidden: ['web', 'removed-pkg'],
+      focus: { name: 'removed-pkg', depth: 1, includeDependencies: true, includeDependents: true },
+      trace: { from: 'web', to: 'removed-pkg', all: false },
+      taskSelection: ['build', 'removed-task'],
+      taskPackages: ['web', 'removed-pkg'],
+    });
+    pruneUiForWorkspace(state.ui, model);
+    expect(state.ui.hidden).toEqual(['web']);
+    expect(state.ui.focus).toBeUndefined();
+    expect(state.ui.trace).toBeUndefined();
+    expect(state.ui.taskSelection).toEqual(['build']);
+    expect(state.ui.taskPackages).toEqual(['web']);
+  });
+
+  it('computes export filenames, affected helpers, and package kind colors', () => {
+    expect(exportPngFilename({ mode: 'packages', taskSelection: ['build'] })).toBe('package-graph.png');
+    expect(exportPngFilename({ mode: 'tasks', taskSelection: ['build', 'test:unit'] })).toBe('task-graph-build-test_unit.png');
+    expect(exportPngFilename({ mode: 'tasks', taskSelection: [] })).toBe('task-graph-tasks.png');
+
+    const state = createGraphState(theme);
+    expect([...affectedNames(state)]).toEqual([]);
+    expect(affectedReason(state, 'web')).toBe('');
+    state.affected = { status: 'ok', value: [{ name: 'web', path: 'apps/web', reason: 'Files changed' }] };
+    expect([...affectedNames(state)]).toEqual(['web']);
+    expect(affectedReason(state, 'web')).toBe('Files changed');
+    expect(kindColor(theme, { kind: 'app' })).toBe('#111');
+    expect(kindColor(theme, { kind: 'package' })).toBe('#222');
+    expect(kindColor(theme, { kind: 'root' })).toBe('#333');
   });
 });
