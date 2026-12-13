@@ -24,6 +24,6 @@
     "unused-types": "off",
     "unused-class-members": "off",
     "duplicate-exports": "off",
-    "circular-dependencies": "warn"
+    "circular-dependencies": "error"
   }
 }

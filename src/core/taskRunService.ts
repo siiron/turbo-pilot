@@ -1,8 +1,15 @@
 import * as vscode from 'vscode';
-import type { TurboPilot } from './context';
-import { config } from './context';
+import { config } from './config';
 import { toCommandLine } from './process';
-import { TurboWorkspace } from './types';
+import type { TurboCli } from './turboCli';
+import type { TurboWorkspace } from './types';
+
+interface TaskRunDeps {
+  extension: Pick<vscode.ExtensionContext, 'workspaceState'>;
+  log: { info(msg: string): void; error(msg: string | unknown): void };
+  workspace: { get(): Promise<TurboWorkspace | undefined> };
+  cli: Pick<TurboCli, 'resolve'>;
+}
 
 export type RunStatus = 'running' | 'succeeded' | 'failed' | 'stopped';
 
@@ -48,7 +55,7 @@ export class TaskRunService implements vscode.Disposable {
   readonly onDidChange = this.emitter.event;
   private readonly disposables: vscode.Disposable[] = [this.emitter];
 
-  constructor(private readonly tc: TurboPilot) {
+  constructor(private readonly tc: TaskRunDeps) {
     this.records = (tc.extension.workspaceState.get<RunRecord[]>(STORAGE_KEY) ?? []).map((r) =>
       r.status === 'running' ? { ...r, status: 'stopped' as RunStatus } : r,
     );

@@ -1,15 +1,12 @@
 import * as vscode from 'vscode';
 import path from 'node:path';
+import { config } from './config';
 import { TurboCli } from './turboCli';
 import { findTurboRoots, loadWorkspace } from './workspaceLoader';
-import { TurboWorkspace } from './types';
+import type { TurboWorkspace } from './types';
 import { TaskRunService } from './taskRunService';
 
-export const CONFIG_SECTION = 'turboPilot';
-
-export function config<T>(key: string, fallback: T): T {
-  return vscode.workspace.getConfiguration(CONFIG_SECTION).get<T>(key, fallback);
-}
+export { config };
 
 export class Logger implements vscode.Disposable {
   readonly channel = vscode.window.createOutputChannel('Turbo Pilot', { log: true });
@@ -178,8 +175,7 @@ export function createTurboPilot(extension: vscode.ExtensionContext): TurboPilot
     () => config('turboPath', ''),
     (m) => log.info(m),
   );
-  const tc = { extension, log, workspace, cli } as TurboPilot;
-  tc.runs = new TaskRunService(tc);
-  extension.subscriptions.push(log, workspace, tc.runs);
-  return tc;
+  const runs = new TaskRunService({ extension, log, workspace, cli });
+  extension.subscriptions.push(log, workspace, runs);
+  return { extension, log, workspace, cli, runs };
 }
