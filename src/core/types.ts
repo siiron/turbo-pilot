@@ -86,3 +86,20 @@ export interface TurboWorkspace {
   /** Task names defined in turbo.json (keys without "pkg#" prefix, deduped). */
   taskNames: string[];
 }
+
+/** Shared task metadata fields produced by both `turbo run --dry=json` and `--summarize`. */
+export interface TurboTaskMeta {
+  command: string;
+  cliArguments: string[];
+  outputs: string[] | null;
+  excludedOutputs: string[] | null;
+  logFile: string;
+  directory: string;
+  dependencies: string[];
+  dependents: string[];
+  with?: string[];
+  resolvedTaskDefinition: Record<string, unknown>;
+  expandedOutputs: string[];
+  framework: string;
+  envMode: string;
+}

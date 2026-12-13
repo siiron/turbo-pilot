@@ -1,6 +1,7 @@
 // Run Summary webview: header, KPIs, Gantt timeline, sortable task table, details, run comparison.
 import { executeCommand, h, icon, onMessage, openFile, post, ready, vscode } from '../shared/vscode';
 import './style.css';
+import { formatDuration as fmtDuration } from '../../features/cache/format';
 import type { RunDiff, RunSummaryView, TaskView, TaskStatus } from '../../features/cache/summary';
 import type { RunOption, RunSummaryInMsg, RunSummaryOutMsg } from '../../features/cache/runSummaryPanel';
 
@@ -30,18 +31,8 @@ const send = (m: RunSummaryInMsg) => post(m);
 const persist = () => vscode.setState(ui);
 
 // ---------------------------------------------------------------------------
-// Formatting (duplicated from summary.ts to keep the bundle free of node imports)
+// Formatting
 
-function fmtDuration(ms: number | undefined): string {
-  if (ms === undefined || !isFinite(ms)) return '–';
-  if (ms < 1000) return `${Math.round(ms)}ms`;
-  const s = ms / 1000;
-  if (s < 60) return `${s < 10 ? s.toFixed(2) : s.toFixed(1)}s`;
-  const m = Math.floor(s / 60);
-  const rs = Math.round(s % 60);
-  if (m < 60) return `${m}m ${rs}s`;
-  return `${Math.floor(m / 60)}h ${m % 60}m`;
-}
 function fmtTime(ts: number | undefined): string {
   return ts ? new Date(ts).toLocaleString() : '–';
 }

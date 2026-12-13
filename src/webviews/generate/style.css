@@ -274,17 +274,6 @@ body {
   color: var(--tc-warning);
 }
 
-input[type='password'] {
-  font-family: inherit;
-  font-size: inherit;
-  color: var(--vscode-input-foreground);
-  background: var(--vscode-input-background);
-  border: 1px solid var(--vscode-input-border, var(--tc-border));
-  border-radius: 2px;
-  padding: 4px 6px;
-  outline: none;
-}
-
 .gen-check {
   display: inline-flex;
   align-items: center;

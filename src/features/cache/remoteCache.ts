@@ -97,6 +97,91 @@ function hasToken(obj: Record<string, unknown> | undefined): boolean {
   return !!getKey(obj, 'token');
 }
 
+const ENV_FLAG_KEYS = ['TURBO_REMOTE_ONLY', 'TURBO_REMOTE_CACHE_READ_ONLY', 'TURBO_CACHE', 'TURBO_PREFLIGHT', 'TURBO_REMOTE_CACHE_SIGNATURE_KEY'] as const;
+
+interface TokenDetection {
+  loggedIn: boolean;
+  tokenSource?: TokenSource;
+  tokenFile?: string;
+  globalConfigPath?: string;
+  globalConfig?: Record<string, unknown>;
+}
+
+function readGlobalTurboConfigs(e: RemoteCacheEnv, readJson: ReadJson) {
+  let globalConfigPath: string | undefined;
+  let globalConfig: Record<string, unknown> | undefined;
+  let tokenFile: string | undefined;
+  for (const dir of turboConfigDirs(e)) {
+    const file = path.join(dir, 'config.json');
+    const json = readJson(file);
+    if (!json) continue;
+    globalConfigPath ??= file;
+    globalConfig ??= json;
+    if (!tokenFile && hasToken(json)) tokenFile = file;
+  }
+  return { globalConfigPath, globalConfig, tokenFile };
+}
+
+function detectToken(e: RemoteCacheEnv, readJson: ReadJson): TokenDetection {
+  const { globalConfigPath, globalConfig, tokenFile } = readGlobalTurboConfigs(e, readJson);
+  if (e.env.TURBO_TOKEN?.trim()) {
+    return { loggedIn: true, tokenSource: 'env', globalConfigPath, globalConfig };
+  }
+  if (tokenFile) {
+    return { loggedIn: true, tokenSource: 'turboConfig', tokenFile, globalConfigPath, globalConfig };
+  }
+  for (const file of vercelAuthFiles(e)) {
+    if (hasToken(readJson(file))) {
+      return { loggedIn: true, tokenSource: 'vercelCli', tokenFile: file, globalConfigPath, globalConfig };
+    }
+  }
+  return { loggedIn: false, globalConfigPath, globalConfig };
+}
+
+function detectTeamLink(
+  env: NodeJS.ProcessEnv,
+  repoConfig: Record<string, unknown> | undefined,
+  rcFromJson: Record<string, unknown>,
+): Pick<RemoteCacheStatus, 'teamSlug' | 'teamId' | 'teamSource'> {
+  if (env.TURBO_TEAM?.trim() || env.TURBO_TEAMID?.trim()) {
+    return { teamSlug: env.TURBO_TEAM?.trim() || undefined, teamId: env.TURBO_TEAMID?.trim() || undefined, teamSource: 'env' };
+  }
+  if (getKey(repoConfig, 'teamslug', 'teamid')) {
+    return { teamSlug: getKey(repoConfig, 'teamslug'), teamId: getKey(repoConfig, 'teamid'), teamSource: 'repoConfig' };
+  }
+  if (getKey(rcFromJson, 'teamSlug', 'teamId')) {
+    return { teamSlug: getKey(rcFromJson, 'teamSlug'), teamId: getKey(rcFromJson, 'teamId'), teamSource: 'turboJson' };
+  }
+  return {};
+}
+
+function resolveApiUrl(
+  env: NodeJS.ProcessEnv,
+  repoConfig: Record<string, unknown> | undefined,
+  rcFromJson: Record<string, unknown>,
+  globalConfig: Record<string, unknown> | undefined,
+): Pick<RemoteCacheStatus, 'apiUrl' | 'apiUrlSource' | 'selfHosted'> {
+  const candidates: Array<[string | undefined, RemoteCacheStatus['apiUrlSource']]> = [
+    [env.TURBO_API, 'env'],
+    [getKey(repoConfig, 'apiurl'), 'repoConfig'],
+    [getKey(rcFromJson, 'apiUrl'), 'turboJson'],
+    [getKey(globalConfig, 'apiurl'), 'globalConfig'],
+  ];
+  const match = candidates.find(([v]) => !!v?.trim());
+  const apiUrl = match?.[0]?.trim() ?? DEFAULT_API_URL;
+  const apiUrlSource = match?.[1] ?? 'default';
+  return { apiUrl, apiUrlSource, selfHosted: !/^https?:\/\/(?:[\w-]+\.)*vercel\.com\/?$/i.test(apiUrl) };
+}
+
+function collectEnvFlags(env: NodeJS.ProcessEnv): string[] {
+  const envFlags: string[] = [];
+  for (const k of ENV_FLAG_KEYS) {
+    const val = env[k]?.trim();
+    if (val) envFlags.push(k === 'TURBO_REMOTE_CACHE_SIGNATURE_KEY' ? k : `${k}=${val}`);
+  }
+  return envFlags;
+}
+
 /**
  * Compute remote cache status.
  * @param root monorepo root
@@ -108,104 +193,30 @@ export function detectRemoteCache(
   e: RemoteCacheEnv = currentEnv(),
   readJson: ReadJson = readJsonFile,
 ): RemoteCacheStatus {
-  const env = e.env;
-  const rcFromJson = ((turboJson?.remoteCache ?? (turboJson?.global as any)?.remoteCache) ?? {}) as Record<string, unknown>;
-
-  // Token
-  let loggedIn = false;
-  let tokenSource: TokenSource | undefined;
-  let tokenFile: string | undefined;
-  let globalConfigPath: string | undefined;
-  let globalConfig: Record<string, unknown> | undefined;
-  for (const dir of turboConfigDirs(e)) {
-    const file = path.join(dir, 'config.json');
-    const json = readJson(file);
-    if (json) {
-      globalConfigPath ??= file;
-      globalConfig ??= json;
-      if (!loggedIn && hasToken(json)) {
-        loggedIn = true;
-        tokenSource = 'turboConfig';
-        tokenFile = file;
-      }
-    }
-  }
-  if (env.TURBO_TOKEN?.trim()) {
-    loggedIn = true;
-    tokenSource = 'env';
-    tokenFile = undefined;
-  }
-  if (!loggedIn) {
-    for (const file of vercelAuthFiles(e)) {
-      if (hasToken(readJson(file))) {
-        loggedIn = true;
-        tokenSource = 'vercelCli';
-        tokenFile = file;
-        break;
-      }
-    }
-  }
-
-  // Repo link
+  const rcFromJson = (turboJson?.remoteCache ?? (turboJson?.global as Record<string, unknown> | undefined)?.remoteCache ?? {}) as Record<string, unknown>;
+  const token = detectToken(e, readJson);
   const repoConfigFile = path.join(root, '.turbo', 'config.json');
   const repoConfig = readJson(repoConfigFile);
-  let teamSlug: string | undefined;
-  let teamId: string | undefined;
-  let teamSource: RemoteCacheStatus['teamSource'];
-  if (env.TURBO_TEAM?.trim() || env.TURBO_TEAMID?.trim()) {
-    teamSlug = env.TURBO_TEAM?.trim() || undefined;
-    teamId = env.TURBO_TEAMID?.trim() || undefined;
-    teamSource = 'env';
-  } else if (getKey(repoConfig, 'teamslug', 'teamid')) {
-    teamSlug = getKey(repoConfig, 'teamslug');
-    teamId = getKey(repoConfig, 'teamid');
-    teamSource = 'repoConfig';
-  } else if (getKey(rcFromJson, 'teamSlug', 'teamId')) {
-    teamSlug = getKey(rcFromJson, 'teamSlug');
-    teamId = getKey(rcFromJson, 'teamId');
-    teamSource = 'turboJson';
-  }
-
-  // API URL
-  let apiUrl = DEFAULT_API_URL;
-  let apiUrlSource: RemoteCacheStatus['apiUrlSource'] = 'default';
-  const candidates: Array<[string | undefined, RemoteCacheStatus['apiUrlSource']]> = [
-    [env.TURBO_API, 'env'],
-    [getKey(repoConfig, 'apiurl'), 'repoConfig'],
-    [getKey(rcFromJson, 'apiUrl'), 'turboJson'],
-    [getKey(globalConfig, 'apiurl'), 'globalConfig'],
-  ];
-  for (const [v, src] of candidates) {
-    if (v?.trim()) {
-      apiUrl = v.trim();
-      apiUrlSource = src;
-      break;
-    }
-  }
-  const selfHosted = !/^https?:\/\/(?:[\w-]+\.)*vercel\.com\/?$/i.test(apiUrl);
-
-  const envFlags: string[] = [];
-  for (const k of ['TURBO_REMOTE_ONLY', 'TURBO_REMOTE_CACHE_READ_ONLY', 'TURBO_CACHE', 'TURBO_PREFLIGHT', 'TURBO_REMOTE_CACHE_SIGNATURE_KEY']) {
-    if (env[k]?.trim()) envFlags.push(k === 'TURBO_REMOTE_CACHE_SIGNATURE_KEY' ? k : `${k}=${env[k]!.trim()}`);
-  }
+  const team = detectTeamLink(e.env, repoConfig, rcFromJson);
+  const api = resolveApiUrl(e.env, repoConfig, rcFromJson, token.globalConfig);
 
   return {
-    loggedIn,
-    tokenSource,
-    tokenFile,
-    linked: !!(teamSlug || teamId),
-    teamSlug,
-    teamId,
-    teamSource,
-    apiUrl,
-    apiUrlSource,
-    selfHosted,
+    loggedIn: token.loggedIn,
+    tokenSource: token.tokenSource,
+    tokenFile: token.tokenFile,
+    linked: !!(team.teamSlug || team.teamId),
+    teamSlug: team.teamSlug,
+    teamId: team.teamId,
+    teamSource: team.teamSource,
+    apiUrl: api.apiUrl,
+    apiUrlSource: api.apiUrlSource,
+    selfHosted: api.selfHosted,
     loginUrl: getKey(rcFromJson, 'loginUrl') ?? getKey(repoConfig, 'loginurl'),
     enabled: rcFromJson.enabled !== false,
     signature: rcFromJson.signature === true,
-    envFlags,
+    envFlags: collectEnvFlags(e.env),
     repoConfigPath: repoConfig ? repoConfigFile : undefined,
-    globalConfigPath,
+    globalConfigPath: token.globalConfigPath,
   };
 }
 

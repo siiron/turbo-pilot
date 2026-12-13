@@ -60,30 +60,20 @@ export class TaskRunService implements vscode.Disposable {
       r.status === 'running' ? { ...r, status: 'stopped' as RunStatus } : r,
     );
     this.disposables.push(
-      vscode.tasks.onDidEndTaskProcess((e) => {
-        const id = (e.execution.task.definition as any).turboPilotRunId as string | undefined;
-        if (!id) return;
-        const rec = this.records.find((r) => r.id === id);
-        if (rec && rec.status === 'running') {
-          rec.exitCode = e.exitCode;
-          rec.status = e.exitCode === 0 ? 'succeeded' : rec.status === 'running' && e.exitCode === undefined ? 'stopped' : 'failed';
-          rec.endedAt = Date.now();
-          this.executions.delete(id);
-          this.persist();
-        }
-      }),
-      vscode.tasks.onDidEndTask((e) => {
-        const id = (e.execution.task.definition as any).turboPilotRunId as string | undefined;
-        if (!id) return;
-        const rec = this.records.find((r) => r.id === id);
-        if (rec && rec.status === 'running') {
-          rec.status = 'stopped';
-          rec.endedAt = Date.now();
-          this.executions.delete(id);
-          this.persist();
-        }
-      }),
+      vscode.tasks.onDidEndTaskProcess((e) => this.finishExecution(e.execution, e.exitCode === 0 ? 'succeeded' : e.exitCode === undefined ? 'stopped' : 'failed', e.exitCode)),
+      vscode.tasks.onDidEndTask((e) => this.finishExecution(e.execution, 'stopped')),
     );
+  }
+
+  private finishExecution(execution: vscode.TaskExecution, status: RunStatus, exitCode?: number) {
+    const id = (execution.task.definition as { turboPilotRunId?: string }).turboPilotRunId;
+    const rec = id ? this.records.find((r) => r.id === id && r.status === 'running') : undefined;
+    if (!rec) return;
+    rec.exitCode = exitCode ?? rec.exitCode;
+    rec.status = status;
+    rec.endedAt = Date.now();
+    this.executions.delete(rec.id);
+    this.persist();
   }
 
   get all(): readonly RunRecord[] {

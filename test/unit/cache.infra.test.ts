@@ -43,6 +43,29 @@ describe('remote cache detection', () => {
     expect(s.envFlags).toEqual(['TURBO_REMOTE_CACHE_SIGNATURE_KEY']);
     expect(JSON.stringify(s)).not.toContain(SECRET);
   });
+
+  it('falls back to Vercel CLI auth and turbo.json remoteCache settings', () => {
+    const vercelAuth = path.normalize(path.join(home, '.local', 'share', 'com.vercel.cli', 'auth.json'));
+    const isolatedRead = (f: string) => (path.normalize(f) === vercelAuth ? { token: SECRET } : undefined);
+    const s = detectRemoteCache(
+      '/repo',
+      { remoteCache: { teamSlug: 'json-team', apiUrl: 'https://cache.internal.test', loginUrl: 'https://login.internal.test' } },
+      { platform: 'linux', env: {}, home },
+      isolatedRead,
+    );
+    expect(s).toMatchObject({
+      loggedIn: true,
+      tokenSource: 'vercelCli',
+      linked: true,
+      teamSlug: 'json-team',
+      teamSource: 'turboJson',
+      apiUrl: 'https://cache.internal.test',
+      apiUrlSource: 'turboJson',
+      selfHosted: true,
+      loginUrl: 'https://login.internal.test',
+    });
+    expect(JSON.stringify(s)).not.toContain(SECRET);
+  });
 });
 
 describe('local cache', () => {
