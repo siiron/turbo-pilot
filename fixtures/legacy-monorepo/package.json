@@ -12,6 +12,6 @@
     "test": "turbo run test"
   },
   "devDependencies": {
-    "turbo": "1.13.4"
+    "turbo": "2.9.14"
   }
 }
