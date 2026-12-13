@@ -3,11 +3,13 @@ import {
   analyzeTurboJson,
   collectTaskRefs,
   completionCandidates,
+  describeRef,
   findScriptRange,
   findTaskKeyRange,
   getCompletionContext,
-  LangModel,
+  type LangModel,
   parseTaskRef,
+  pipelineKeyRange,
   refAtOffset,
   resolveRefTargets,
   scriptAtOffset,
@@ -148,6 +150,30 @@ describe('completion', () => {
     expect(completionCandidates(ctx, model, { isRoot: false, packageName: 'web' }).map((c) => c.label)).toEqual(['//']);
   });
 
+  it('suggests outputs, with, globalDependencies and package-config task keys', () => {
+    const outputs = `{ "tasks": { "build": { "outputs": [""] } } }`;
+    let ctx = getCompletionContext(outputs, at(outputs, '[""', 2))!;
+    expect(ctx.kind).toBe('outputs');
+    expect(completionCandidates(ctx, model, root).map((c) => c.label)).toEqual(expect.arrayContaining(['dist/**', '.next/**']));
+
+    const withTask = `{ "tasks": { "dev": { "with": [""] } } }`;
+    ctx = getCompletionContext(withTask, at(withTask, '[""', 2))!;
+    expect(ctx.kind).toBe('with');
+    const withLabels = completionCandidates(ctx, model, root).map((c) => c.label);
+    expect(withLabels).toContain('build');
+    expect(withLabels).not.toContain('^build');
+
+    const globalDeps = `{ "globalDependencies": [""] }`;
+    ctx = getCompletionContext(globalDeps, at(globalDeps, '[""', 2))!;
+    expect(ctx.kind).toBe('inputs');
+
+    const pkgKeys = `{ "extends": ["//"], "tasks": { "" } }`;
+    ctx = getCompletionContext(pkgKeys, at(pkgKeys, '""', 1))!;
+    const pkgLabels = completionCandidates(ctx, model, { isRoot: false, packageName: 'web' }).map((c) => c.label);
+    expect(pkgLabels).toEqual(expect.arrayContaining(['build', 'dev', 'lint']));
+    expect(pkgLabels).not.toContain('web#dev');
+  });
+
   it('returns nothing for unrelated positions', () => {
     const text = `{ "tasks": { "build": { "cache": false } } }`;
     expect(getCompletionContext(text, at(text, 'false', 1))).toBeUndefined();
@@ -182,5 +208,16 @@ describe('navigation helpers', () => {
     expect(scriptAtOffset(pkg, at(pkg, '"next build"', 2))).toBeUndefined();
     const k = findTaskKeyRange(text, 'build')!;
     expect(text.slice(k.start, k.end)).toBe('"build"');
+    const pipe = `{ "pipeline": { "build": {} } }`;
+    const pr = pipelineKeyRange(pipe)!;
+    expect(pipe.slice(pr.start, pr.end)).toBe('"pipeline"');
+  });
+
+  it('describes task references', () => {
+    const refs = collectTaskRefs(text);
+    expect(describeRef(refs.find((r) => r.kind === 'extends')!)).toContain('Extends the root');
+    expect(describeRef(refs.find((r) => r.value === '^build')!)).toContain('topological');
+    expect(describeRef(refs.find((r) => r.value === 'web#dev')!)).toContain('web');
+    expect(describeRef(refs.find((r) => r.kind === 'with')!)).toContain('Runs alongside');
   });
 });
