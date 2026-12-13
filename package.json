@@ -707,17 +707,17 @@
   },
   "dependencies": {
     "@vscode/codicons": "0.0.45",
-    "cytoscape": "^3.34.3",
-    "cytoscape-dagre": "^4.0.1",
+    "cytoscape": "^3.35.1",
+    "cytoscape-dagre": "^4.1.0",
     "fast-glob": "^3.3.3",
     "jsonc-parser": "^3.3.1",
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "sucrase": "^3.35.1",
     "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",
-    "@types/cytoscape": "^3.21.9",
+    "@types/cytoscape": "^3.31.0",
     "@types/node": "^22.20.5",
     "@types/semver": "^7.8.0",
     "@types/vscode": "^1.90.0",
