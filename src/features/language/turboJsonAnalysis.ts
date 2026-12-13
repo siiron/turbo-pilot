@@ -2,7 +2,7 @@
 // All positions are character offsets into the analysed text.
 import { findNodeAtLocation, getLocation, Node as JsonNode, parseTree } from 'jsonc-parser';
 
-export const ROOT = '//';
+const ROOT = '//';
 
 export interface LangPackage {
   name: string;
@@ -80,7 +80,7 @@ export function parseTaskRef(value: string): ParsedRef {
   return { topological, task: rest, legacyEnv: false };
 }
 
-export function parseJson(text: string): JsonNode | undefined {
+function parseJson(text: string): JsonNode | undefined {
   return parseTree(text, [], { allowTrailingComma: true, disallowComments: false });
 }
 
@@ -131,11 +131,11 @@ export function refAtOffset(text: string, offset: number): TaskRef | undefined {
 }
 
 /** Packages that have a script named `task`. */
-export function packagesWithScript(model: LangModel, task: string, includeRoot = true): LangPackage[] {
+function packagesWithScript(model: LangModel, task: string, includeRoot = true): LangPackage[] {
   return model.packages.filter((p) => (includeRoot || !p.isRoot) && Object.prototype.hasOwnProperty.call(p.scripts, task));
 }
 
-export function findPackage(model: LangModel, name: string): LangPackage | undefined {
+function findPackage(model: LangModel, name: string): LangPackage | undefined {
   if (name === ROOT) return model.packages.find((p) => p.isRoot);
   return model.packages.find((p) => p.name === name);
 }
@@ -327,7 +327,7 @@ export interface CompletionCandidate {
 }
 
 /** All task names known from scripts (+ root turbo.json keys). */
-export function allTaskNames(model: LangModel): string[] {
+function allTaskNames(model: LangModel): string[] {
   const names = new Set<string>();
   for (const p of model.packages) Object.keys(p.scripts).forEach((s) => names.add(s));
   for (const k of model.rootTaskKeys) names.add(parseTaskRef(k).task);
@@ -341,7 +341,7 @@ function scriptSummary(model: LangModel, task: string): string {
   return `Script in ${pkgs.length} package${pkgs.length === 1 ? '' : 's'}: ${names.slice(0, 6).join(', ')}${names.length > 6 ? ', …' : ''}`;
 }
 
-export const OUTPUT_LOGS_VALUES: Array<[string, string]> = [
+const OUTPUT_LOGS_VALUES: Array<[string, string]> = [
   ['full', 'Displays all logs (default).'],
   ['hash-only', 'Only show the hashes of the tasks.'],
   ['new-only', 'Only show logs from cache misses.'],

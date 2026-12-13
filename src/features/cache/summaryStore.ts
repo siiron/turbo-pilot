@@ -10,7 +10,7 @@ export interface LoadedSummary {
   view: RunSummaryView;
 }
 
-export function runsDir(root: string): string {
+function runsDir(root: string): string {
   return path.join(root, '.turbo', 'runs');
 }
 

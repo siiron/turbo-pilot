@@ -5,10 +5,10 @@ import type { TurboPilot } from '../../core/context';
 import { CodemodInfo, FALLBACK_CODEMODS, mergeCatalog, TurboVersions } from './codemodCatalog';
 import { CodemodToolkit, fetchTurboVersions } from './codemodToolkit';
 
-export const PREVIEW_SCHEME = 'turbo-migrate';
+const PREVIEW_SCHEME = 'turbo-migrate';
 
 /** Virtual documents holding codemod "before/after" contents for the diff editor. */
-export class PreviewContentProvider implements vscode.TextDocumentContentProvider, vscode.Disposable {
+class PreviewContentProvider implements vscode.TextDocumentContentProvider, vscode.Disposable {
   private readonly contents = new Map<string, string>();
   private readonly emitter = new vscode.EventEmitter<vscode.Uri>();
   readonly onDidChange = this.emitter.event;

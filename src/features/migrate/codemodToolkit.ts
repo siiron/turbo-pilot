@@ -104,7 +104,7 @@ export function compareSnapshots(before: Snapshot, after: Snapshot): FileChange[
 }
 
 /** Copy the config files of `root` to a fresh temp dir. */
-export async function createSandbox(root: string): Promise<{ dir: string; original: Snapshot }> {
+async function createSandbox(root: string): Promise<{ dir: string; original: Snapshot }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'turbo-pilot-migrate-'));
   const original = await snapshotFiles(root);
   for (const [rel, content] of original) {
@@ -119,7 +119,7 @@ export async function createSandbox(root: string): Promise<{ dir: string; origin
   return { dir, original };
 }
 
-export function removeSandbox(dir: string) {
+function removeSandbox(dir: string) {
   try {
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
   } catch {

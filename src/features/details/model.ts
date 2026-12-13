@@ -86,7 +86,7 @@ export interface PackageDetailsModel {
   scriptsOnly: string[];
 }
 
-export const TURBO_EXTENDS = '$TURBO_EXTENDS$';
+const TURBO_EXTENDS = '$TURBO_EXTENDS$';
 const DEP_TYPES: DependencyType[] = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 
 export function parseDependsOn(raw: string, pkgName: string): DependsOnRef | undefined {

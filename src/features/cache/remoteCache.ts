@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
-export const DEFAULT_API_URL = 'https://vercel.com';
+const DEFAULT_API_URL = 'https://vercel.com';
 
 export interface RemoteCacheEnv {
   platform: NodeJS.Platform;
@@ -73,7 +73,7 @@ export interface RemoteCacheStatus {
 
 type ReadJson = (file: string) => Record<string, unknown> | undefined;
 
-export const readJsonFile: ReadJson = (file) => {
+const readJsonFile: ReadJson = (file) => {
   try {
     const v = JSON.parse(fs.readFileSync(file, 'utf8'));
     return v && typeof v === 'object' ? v : undefined;

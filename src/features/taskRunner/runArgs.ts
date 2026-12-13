@@ -3,7 +3,7 @@
 
 export type PackageManagerName = 'npm' | 'pnpm' | 'yarn' | 'bun';
 
-export const ROOT = '//';
+const ROOT = '//';
 
 // ---------------------------------------------------------------------------------------------
 // Flag catalog (`turbo run --help`, turbo 2.x)
@@ -191,17 +191,13 @@ export const RUN_FLAGS: FlagSpec[] = [
 
 const FLAG_BY_NAME = new Map(RUN_FLAGS.map((f) => [f.name, f]));
 
-export function flagSpec(name: string): FlagSpec | undefined {
-  return FLAG_BY_NAME.get(name);
-}
-
 /** True when the value means "flag not set". */
-export function isUnset(v: FlagValue | undefined | null): boolean {
+function isUnset(v: FlagValue | undefined | null): boolean {
   return v === undefined || v === null || v === false || v === '';
 }
 
 /** Convert one flag to its CLI form, or undefined when unset. */
-export function flagToArg(spec: FlagSpec, value: FlagValue | undefined): string | undefined {
+function flagToArg(spec: FlagSpec, value: FlagValue | undefined): string | undefined {
   if (spec.type === 'optional') {
     if (value === true) return `--${spec.name}`;
     if (typeof value === 'string' && value.trim()) return `--${spec.name}=${value.trim()}`;
@@ -433,7 +429,7 @@ export type TaskInvocation =
   | { kind: 'script'; command: string; args: string[]; cwd: string };
 
 /** `<pm> run <script>` */
-export function scriptCommand(pm: PackageManagerName, script: string): { command: string; args: string[] } {
+function scriptCommand(pm: PackageManagerName, script: string): { command: string; args: string[] } {
   return { command: pm, args: ['run', script] };
 }
 
@@ -474,7 +470,7 @@ export function turboDisplayPrefix(pm: PackageManagerName, localInstall: boolean
 }
 
 /** Quote an argument for display (POSIX-ish; good enough for both shells for typical args). */
-export function displayQuote(arg: string): string {
+function displayQuote(arg: string): string {
   if (arg === '') return '""';
   if (/^[\w@%+=:,./#^\-*~[\]{}]+$/.test(arg) && !arg.startsWith('!')) return arg;
   return `"${arg.replace(/(["\\$`])/g, '\\$1')}"`;

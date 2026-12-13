@@ -8,7 +8,7 @@ import { LOADER_SCRIPT, RESULT_MARKER } from './loaderScript';
 import type { ConfigLoadError, DiscoveryResult, GeneratorInfo, PromptInfo } from './types';
 
 /** Same lookup order as @turbo/gen. */
-export const CONFIG_EXTENSIONS = ['ts', 'js', 'cjs', 'mts', 'mjs'];
+const CONFIG_EXTENSIONS = ['ts', 'js', 'cjs', 'mts', 'mjs'];
 const GENERATORS_DIR = path.join('turbo', 'generators');
 
 export interface ConfigLocation {
@@ -60,7 +60,7 @@ function isFile(f: string) {
 }
 
 /** Resolve a relative specifier like Node + TypeScript would ("./x", "./x.js" → "./x.ts", "./dir"). */
-export function resolveLocal(fromFile: string, spec: string): string | undefined {
+function resolveLocal(fromFile: string, spec: string): string | undefined {
   const base = path.resolve(path.dirname(fromFile), spec);
   const candidates = [base];
   const ext = path.extname(base);
@@ -73,7 +73,7 @@ export function resolveLocal(fromFile: string, spec: string): string | undefined
 }
 
 /** Transpile one file to CommonJS with sucrase. */
-export function transpile(file: string, code: string): string {
+function transpile(file: string, code: string): string {
   const ext = path.extname(file).toLowerCase();
   const transforms: Array<'typescript' | 'jsx' | 'imports'> = [];
   if (['.ts', '.mts', '.cts', '.tsx'].includes(ext)) transforms.push('typescript');
@@ -125,7 +125,7 @@ interface LoaderResult {
   }>;
 }
 
-export function parseLoaderOutput(stdout: string): LoaderResult | undefined {
+function parseLoaderOutput(stdout: string): LoaderResult | undefined {
   const idx = stdout.lastIndexOf(RESULT_MARKER);
   if (idx < 0) return undefined;
   const line = stdout.slice(idx + RESULT_MARKER.length).split(/\r?\n/)[0];

@@ -18,7 +18,7 @@ interface Group {
   collapsed?: boolean;
 }
 
-export const COMMON_COMMAND_GROUPS: Group[] = [
+const COMMON_COMMAND_GROUPS: Group[] = [
   {
     id: 'run',
     label: 'Run',

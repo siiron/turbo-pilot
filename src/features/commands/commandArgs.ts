@@ -31,7 +31,7 @@ export function validateOutDir(root: string, value: string): string | undefined 
   return undefined;
 }
 
-export const HISTORY_LIMIT = 25;
+const HISTORY_LIMIT = 25;
 
 /** Most-recent-first history with `entry` moved/added to the front. */
 export function pushHistory(history: readonly string[], entry: string, limit = HISTORY_LIMIT): string[] {

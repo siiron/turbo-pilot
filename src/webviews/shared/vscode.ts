@@ -75,7 +75,3 @@ export function h<K extends keyof HTMLElementTagNameMap>(
 export function icon(name: string, extraClass = ''): HTMLElement {
   return h('span', { class: `codicon codicon-${name} ${extraClass}`.trim(), 'aria-hidden': 'true' });
 }
-
-export function escapeHtml(s: string): string {
-  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}

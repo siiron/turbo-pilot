@@ -12,7 +12,7 @@ export interface TurboInvocation {
 }
 
 /** Command + prefix args to run a one-off package binary with the repo's package manager. */
-export function packageManagerExec(pm: PackageManager): TurboInvocation {
+function packageManagerExec(pm: PackageManager): TurboInvocation {
   switch (pm) {
     case 'pnpm':
       return { command: 'pnpm', prefixArgs: ['dlx'] };
