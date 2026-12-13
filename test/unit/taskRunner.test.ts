@@ -25,6 +25,17 @@ import {
 import { findScriptKey, findScriptKeys, findTurboTaskKey, findTurboTaskKeys, offsetToPosition } from '../../src/features/taskRunner/jsonLocator';
 import { buildFolderTree, countPackages, findFolder } from '../../src/features/taskRunner/folderTree';
 import { formatDuration, formatRelativeTime } from '../../src/features/taskRunner/format';
+import {
+  folderRunSpec,
+  packageGroupForFolder,
+  prefillForPackageTask,
+  prefillFromTaskString,
+  recordIdFromArg,
+  sortPackagesForTask,
+  targetRunSpec,
+  taskNameFromString,
+  watchPackageTaskArgs,
+} from '../../src/features/taskRunner/commandLogic';
 
 const fixture = path.resolve(__dirname, '../../fixtures/sample-monorepo');
 
@@ -225,5 +236,68 @@ describe('format', () => {
     expect(formatRelativeTime(1000, 2000)).toBe('just now');
     expect(formatRelativeTime(0, 5 * 60_000)).toBe('5m ago');
     expect(formatRelativeTime(0, 3 * 3600_000)).toBe('3h ago');
+  });
+});
+
+describe('commandLogic', () => {
+  const pkgs: { name: string; isRoot: boolean; relativePath: string; scripts: Record<string, string> }[] = [
+    { name: '//', isRoot: true, relativePath: '', scripts: { build: 'turbo run build' } },
+    { name: 'web', isRoot: false, relativePath: 'apps/web', scripts: { build: 'next build', dev: 'next dev' } },
+    { name: 'docs', isRoot: false, relativePath: 'apps/docs', scripts: { build: 'next build' } },
+    { name: '@repo/ui', isRoot: false, relativePath: 'packages/ui', scripts: { lint: 'eslint .' } },
+  ];
+
+  it('detects grouping folders without matching packages themselves or outside paths', () => {
+    const root = path.resolve('/repo');
+    expect(packageGroupForFolder(root, path.join(root, 'apps'), pkgs)).toEqual({ rel: 'apps', count: 2 });
+    expect(packageGroupForFolder(root, path.join(root, 'apps', 'web'), pkgs)).toBeUndefined();
+    expect(packageGroupForFolder(root, root, pkgs)).toBeUndefined();
+    expect(packageGroupForFolder(root, path.resolve('/other'), pkgs)).toBeUndefined();
+  });
+
+  it('builds run/watch specs for folders and targets', () => {
+    expect(folderRunSpec('run', 'build', 'apps')).toEqual({ args: ['run', 'build', '--filter=./apps/**'], label: 'build (apps/)' });
+    expect(folderRunSpec('watch', 'dev', 'apps')).toEqual({ args: ['watch', 'dev', '--filter=./apps/**'], label: 'watch dev (apps/)' });
+    expect(targetRunSpec('run', 'build', 'all')).toEqual({ args: ['run', 'build'], label: 'build' });
+    expect(targetRunSpec('watch', 'build', 'all')).toEqual({ args: ['watch', 'build'], label: 'watch build' });
+    expect(targetRunSpec('run', 'test', 'affected')).toEqual({ args: ['run', 'test', '--affected'], label: 'test (affected)' });
+    expect(targetRunSpec('watch', 'dev', 'pick', ['web', 'docs'])).toEqual({
+      args: ['watch', 'dev', '--filter=web', '--filter=docs'],
+      label: 'watch dev (web, docs)',
+    });
+  });
+
+  it('builds watch args and extracts task names', () => {
+    expect(watchPackageTaskArgs({ name: '//', isRoot: true }, 'lint')).toEqual(['watch', '//#lint']);
+    expect(watchPackageTaskArgs({ name: 'web', isRoot: false }, 'dev')).toEqual(['watch', 'dev', '--filter=web']);
+    expect(taskNameFromString('build')).toBe('build');
+    expect(taskNameFromString('@repo/ui#lint')).toBe('lint');
+    expect(taskNameFromString('//#format')).toBe('format');
+  });
+
+  it('builds prefill options for package tasks and task strings', () => {
+    expect(prefillForPackageTask({ name: '//', isRoot: true }, 'format')).toEqual({ tasks: ['//#format'], scope: 'all' });
+    expect(prefillForPackageTask({ name: 'web', isRoot: false }, 'build')).toEqual({
+      tasks: ['build'],
+      scope: 'filter',
+      filter: { ...emptyFilter(), packages: ['web'] },
+    });
+    expect(prefillFromTaskString('build')).toEqual({ tasks: ['build'], scope: 'all' });
+    expect(prefillFromTaskString('//#format')).toEqual({ tasks: ['//#format'], scope: 'all' });
+    expect(prefillFromTaskString('web#dev')).toEqual({
+      tasks: ['dev'],
+      scope: 'filter',
+      filter: { ...emptyFilter(), packages: ['web'] },
+    });
+  });
+
+  it('sorts non-root packages with matching scripts first and extracts record IDs', () => {
+    expect(sortPackagesForTask(pkgs, 'lint').map((p) => p.name)).toEqual(['@repo/ui', 'web', 'docs']);
+    expect(sortPackagesForTask(pkgs, 'dev').map((p) => p.name)).toEqual(['web', 'docs', '@repo/ui']);
+    expect(recordIdFromArg({ kind: 'run', rec: { id: 'r1' } })).toBe('r1');
+    expect(recordIdFromArg({ id: 'r2' })).toBe('r2');
+    expect(recordIdFromArg('r3')).toBe('r3');
+    expect(recordIdFromArg('')).toBeUndefined();
+    expect(recordIdFromArg(null)).toBeUndefined();
   });
 });
