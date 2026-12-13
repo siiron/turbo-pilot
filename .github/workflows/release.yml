@@ -2,9 +2,14 @@ name: Release
 
 # Push a tag like v0.1.0 (matching "version" in package.json) to publish.
 # Publishes to:
-#   Open VSX (used by Cursor, VSCodium, Windsurf, …) via trusted publishing (OIDC, no secret).
-#     Requires a trusted publisher on open-vsx.org for siiron/turbo-pilot, workflow release.yml.
-#   Visual Studio Code Marketplace, only when the VSCE_PAT secret is configured.
+#   Open VSX (used by Cursor, VSCodium, Windsurf, …).
+#     The first release needs the OVSX_PAT secret: a publishing token for namespace siiron.
+#     Trusted publishing cannot create an extension that has no active version yet.
+#     After 0.1.0 exists, register a trusted publisher (user siiron, repo turbo-pilot,
+#     workflow release.yml, environment empty) and delete OVSX_PAT. Later tags then use OIDC.
+#     A set OVSX_PAT always wins over trusted publishing.
+#   Visual Studio Code Marketplace via GitHub Actions trusted publishing (OIDC, no PAT).
+#     Policy on publisher siiron: repo turbo-pilot, workflow release.yml, environment empty.
 # and creates a GitHub Release with the .vsix attached.
 on:
   push:
@@ -18,13 +23,12 @@ on:
 
 permissions:
   contents: write # GitHub Release
-  id-token: write # OIDC token for Open VSX trusted publishing
+  id-token: write # OIDC for Open VSX and the VS Code Marketplace
 
 jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      VSCE_PAT: ${{ secrets.VSCE_PAT }}
       PUBLISH: ${{ github.event_name == 'push' || inputs.dry_run == false }}
     steps:
       - uses: actions/checkout@v5
@@ -58,11 +62,18 @@ jobs:
 
       - name: Publish to Open VSX
         if: env.PUBLISH == 'true'
-        run: npx --yes ovsx@1.2.0 publish turbo-pilot.vsix --trusted-publishing
+        env:
+          OVSX_PAT: ${{ secrets.OVSX_PAT }}
+        run: |
+          if [ -n "$OVSX_PAT" ]; then
+            npx --yes ovsx@1.5.0 publish turbo-pilot.vsix --pat "$OVSX_PAT"
+          else
+            npx --yes ovsx@1.5.0 publish turbo-pilot.vsix --trusted-publishing
+          fi
 
       - name: Publish to VS Code Marketplace
-        if: env.PUBLISH == 'true' && env.VSCE_PAT != ''
-        run: npx vsce publish --no-dependencies --packagePath turbo-pilot.vsix -p "$VSCE_PAT"
+        if: env.PUBLISH == 'true'
+        run: npx --yes @vscode/vsce@4.1.1 publish --no-dependencies --packagePath turbo-pilot.vsix --oidc
 
       - name: GitHub Release
         if: github.event_name == 'push'
