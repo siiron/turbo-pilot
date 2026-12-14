@@ -46,29 +46,62 @@ export function openExternal(url: string) {
   post({ type: 'openExternal', url });
 }
 
+type HChild = Node | string | number | null | undefined | false;
+type HChildren = Array<HChild | HChild[]>;
+
 /** Tiny hyperscript helper: h('div', { class: 'x', onclick: fn }, child, 'text') */
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K | string,
   props: Record<string, any> | null = null,
-  ...children: Array<Node | string | number | null | undefined | false | Array<Node | string | null | undefined | false>>
+  ...children: HChildren
 ): HTMLElement {
   const el = document.createElement(tag);
-  if (props) {
-    for (const [k, v] of Object.entries(props)) {
-      if (v === undefined || v === null || v === false) continue;
-      if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
-      else if (k === 'class' || k === 'className') el.className = v;
-      else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
-      else if (k === 'html') el.innerHTML = v;
-      else if (k in el && typeof v !== 'string') (el as any)[k] = v;
-      else el.setAttribute(k, v === true ? '' : String(v));
-    }
+  if (props) applyProps(el, props);
+  appendChildren(el, children);
+  return el;
+}
+
+function applyProps(el: HTMLElement, props: Record<string, any>): void {
+  for (const [k, v] of Object.entries(props)) {
+    if (v === undefined || v === null || v === false) continue;
+    applyProp(el, k, v);
   }
+}
+
+function applyProp(el: HTMLElement, k: string, v: any): void {
+  if (k.startsWith('on') && typeof v === 'function') {
+    el.addEventListener(k.slice(2).toLowerCase(), v);
+    return;
+  }
+  if (applySpecialProp(el, k, v)) return;
+  if (k in el && typeof v !== 'string') {
+    (el as any)[k] = v;
+    return;
+  }
+  el.setAttribute(k, v === true ? '' : String(v));
+}
+
+function applySpecialProp(el: HTMLElement, k: string, v: any): boolean {
+  if (k === 'class' || k === 'className') {
+    el.className = v;
+    return true;
+  }
+  if (k === 'style' && typeof v === 'object') {
+    Object.assign(el.style, v);
+    return true;
+  }
+  if (k === 'html') {
+    el.innerHTML = v;
+    return true;
+  }
+  return false;
+}
+
+function appendChildren(el: HTMLElement, children: HChildren): void {
   for (const c of children.flat()) {
     if (c === null || c === undefined || c === false) continue;
     el.append(c instanceof Node ? c : document.createTextNode(String(c)));
   }
-  return el;
 }
 
 /** Codicon element, e.g. icon('play'). */
