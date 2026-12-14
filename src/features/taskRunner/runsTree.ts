@@ -1,17 +1,46 @@
 import * as vscode from 'vscode';
 import type { TurboPilot } from '../../core/context';
-import { toCommandLine } from '../../core/process';
 import type { RunRecord } from '../../core/taskRunService';
-import { formatDuration, formatRelativeTime } from './format';
+import { formatDuration } from './format';
+import { formatRunCommandLine, formatRunDescription } from './viewPresentation';
 
 export interface RunNode {
   kind: 'run';
   rec: RunRecord;
 }
 
+function escapeRunLabel(label: string): string {
+  return label.replace(/[\\`*_[\]<>]/g, '\\$&');
+}
+
+function runStatusIcon(status: RunRecord['status']): vscode.ThemeIcon {
+  switch (status) {
+    case 'running':
+      return new vscode.ThemeIcon('loading~spin');
+    case 'succeeded':
+      return new vscode.ThemeIcon('pass', new vscode.ThemeColor('testing.iconPassed'));
+    case 'failed':
+      return new vscode.ThemeIcon('error', new vscode.ThemeColor('testing.iconFailed'));
+    default:
+      return new vscode.ThemeIcon('circle-slash', new vscode.ThemeColor('disabledForeground'));
+  }
+}
+
+function buildRunTooltip(rec: RunRecord): vscode.MarkdownString {
+  const md = new vscode.MarkdownString(undefined, true);
+  md.supportThemeIcons = true;
+  md.appendMarkdown(`**${escapeRunLabel(rec.label)}**\n\n`);
+  md.appendCodeblock(formatRunCommandLine(rec), 'shell');
+  md.appendMarkdown(`$(folder) \`${vscode.workspace.asRelativePath(rec.cwd, true) || rec.cwd}\`\n\n`);
+  md.appendMarkdown(`$(clock) Started ${new Date(rec.startedAt).toLocaleString()}`);
+  if (rec.endedAt) md.appendMarkdown(` · took ${formatDuration(rec.endedAt - rec.startedAt)}`);
+  if (rec.exitCode !== undefined) md.appendMarkdown(`\n\nExit code: \`${rec.exitCode}\``);
+  return md;
+}
+
 /** "Running & Recent Tasks" view backed by {@link TurboPilot.runs}. */
 export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscode.Disposable {
-  private readonly emitter = new vscode.EventEmitter<RunNode | undefined | void>();
+  private readonly emitter = new vscode.EventEmitter<RunNode | undefined>();
   readonly onDidChangeTreeData = this.emitter.event;
   private readonly disposables: vscode.Disposable[] = [this.emitter];
   private ticker: NodeJS.Timeout | undefined;
@@ -22,7 +51,7 @@ export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscod
   }
 
   refresh() {
-    this.emitter.fire();
+    this.emitter.fire(undefined);
     this.updateTicker();
     if (this.view) {
       const running = this.tc.runs.running.length;
@@ -37,7 +66,7 @@ export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscod
   private updateTicker() {
     const anyRunning = this.tc.runs.running.length > 0;
     // Only re-render while the view is on screen; a hidden view re-reads its items when shown.
-    if (anyRunning && !this.ticker) this.ticker = setInterval(() => this.view?.visible !== false && this.emitter.fire(), 1000);
+    if (anyRunning && !this.ticker) this.ticker = setInterval(() => this.view?.visible !== false && this.emitter.fire(undefined), 1000);
     else if (!anyRunning && this.ticker) {
       clearInterval(this.ticker);
       this.ticker = undefined;
@@ -56,34 +85,9 @@ export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscod
     const item = new vscode.TreeItem(rec.label, vscode.TreeItemCollapsibleState.None);
     item.id = `run:${rec.id}`;
     item.contextValue = rec.status === 'running' ? 'run-running' : 'run-finished';
-    const now = Date.now();
-    switch (rec.status) {
-      case 'running':
-        item.iconPath = new vscode.ThemeIcon('loading~spin');
-        item.description = `running · ${formatDuration(now - rec.startedAt)}`;
-        break;
-      case 'succeeded':
-        item.iconPath = new vscode.ThemeIcon('pass', new vscode.ThemeColor('testing.iconPassed'));
-        item.description = `${formatDuration((rec.endedAt ?? now) - rec.startedAt)} · ${formatRelativeTime(rec.endedAt ?? rec.startedAt, now)}`;
-        break;
-      case 'failed':
-        item.iconPath = new vscode.ThemeIcon('error', new vscode.ThemeColor('testing.iconFailed'));
-        item.description = `failed${rec.exitCode !== undefined ? ` (exit ${rec.exitCode})` : ''} · ${formatDuration((rec.endedAt ?? now) - rec.startedAt)} · ${formatRelativeTime(rec.endedAt ?? rec.startedAt, now)}`;
-        break;
-      default:
-        item.iconPath = new vscode.ThemeIcon('circle-slash', new vscode.ThemeColor('disabledForeground'));
-        item.description = `stopped · ${formatRelativeTime(rec.endedAt ?? rec.startedAt, now)}`;
-    }
-    const md = new vscode.MarkdownString(undefined, true);
-    md.supportThemeIcons = true;
-    md.appendMarkdown(`**${rec.label.replace(/[\\`*_[\]<>]/g, '\\$&')}**\n\n`);
-    const cmd = rec.turboArgs ? `turbo ${rec.turboArgs.join(' ')}` : rec.command ? toCommandLine(rec.command.command, rec.command.args) : rec.label;
-    md.appendCodeblock(cmd, 'shell');
-    md.appendMarkdown(`$(folder) \`${vscode.workspace.asRelativePath(rec.cwd, true) || rec.cwd}\`\n\n`);
-    md.appendMarkdown(`$(clock) Started ${new Date(rec.startedAt).toLocaleString()}`);
-    if (rec.endedAt) md.appendMarkdown(` · took ${formatDuration(rec.endedAt - rec.startedAt)}`);
-    if (rec.exitCode !== undefined) md.appendMarkdown(`\n\nExit code: \`${rec.exitCode}\``);
-    item.tooltip = md;
+    item.iconPath = runStatusIcon(rec.status);
+    item.description = formatRunDescription(rec, Date.now());
+    item.tooltip = buildRunTooltip(rec);
     if (rec.status === 'running') {
       item.command = { command: 'turboPilot.showTaskTerminal', title: 'Show Terminal', arguments: [{ kind: 'run', rec } as RunNode] };
     }
@@ -92,7 +96,7 @@ export class RunsTreeProvider implements vscode.TreeDataProvider<RunNode>, vscod
 
   dispose() {
     if (this.ticker) clearInterval(this.ticker);
-    this.disposables.forEach((d) => d.dispose());
+    for (const d of this.disposables) d.dispose();
   }
 }
 
@@ -110,10 +114,10 @@ export function createRunsStatusBar(tc: TurboPilot): vscode.Disposable {
     item.text = `$(loading~spin) turbo: ${running.length} running`;
     const md = new vscode.MarkdownString(undefined, true);
     md.supportThemeIcons = true;
-    md.appendMarkdown(`**Running turbo tasks**\n\n`);
-    for (const r of running.slice(0, 10)) md.appendMarkdown(`- $(play) ${r.label.replace(/[\\`*_[\]<>]/g, '\\$&')}\n`);
+    md.appendMarkdown('**Running turbo tasks**\n\n');
+    for (const r of running.slice(0, 10)) md.appendMarkdown(`- $(play) ${escapeRunLabel(r.label)}\n`);
     if (running.length > 10) md.appendMarkdown(`- … and ${running.length - 10} more\n`);
-    md.appendMarkdown(`\nClick to show Running & Recent Tasks`);
+    md.appendMarkdown('\nClick to show Running & Recent Tasks');
     item.tooltip = md;
     item.show();
   };
