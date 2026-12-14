@@ -2,6 +2,17 @@
 
 All notable changes to Turbo Pilot are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-14
+
+Maintenance and stability release.
+
+### Fixed
+- Run Summary: render the task table synchronously so clicking a task in the timeline or diff table reliably scrolls to and highlights the target row.
+
+### Changed
+- Updated runtime dependencies (`cytoscape` 3.35.1, `cytoscape-dagre` 4.1.0, `semver` 7.8.6).
+- Internal architecture cleanup across extension features and all webviews (`graph`, `generate`, `migrate`, `runOptions`, `runSummary`, `details`) with expanded unit test coverage, zero circular dependencies, zero dead exports, and zero code duplication.
+
 ## [0.1.0] - 2026-12-13
 
 First preview release.
