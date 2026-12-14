@@ -78,7 +78,7 @@ export function initialAnswer(p: PromptInfo): Answer {
     case 'confirm':
       return typeof d === 'boolean' ? d : false;
     case 'number':
-      return typeof d === 'number' ? d : typeof d === 'string' && d.trim() !== '' && !isNaN(Number(d)) ? Number(d) : undefined;
+      return typeof d === 'number' ? d : typeof d === 'string' && d.trim() !== '' && !Number.isNaN(Number(d)) ? Number(d) : undefined;
     case 'list':
     case 'rawlist':
     case 'expand':
@@ -115,55 +115,66 @@ export function choiceToken(p: PromptInfo, choice: PromptChoice, forCheckbox = f
 
 type Encoded = { token: string } | { interactive: string };
 
+function encodeNumberAnswer(p: PromptInfo, value: Answer): Encoded {
+  if (value === undefined || value === '' || !Number.isFinite(Number(value))) {
+    return hasStaticDefault(p) ? { token: String(p.default) } : { interactive: 'no value' };
+  }
+  const s = String(value);
+  return s.startsWith('-') ? { interactive: 'negative numbers are asked in the terminal' } : { token: s };
+}
+
+function encodeListAnswer(p: PromptInfo, value: Answer): Encoded {
+  if (p.dynamicChoices) return { interactive: 'choices are computed at runtime' };
+  const choice = (p.choices ?? []).find((c) => c.index === value);
+  if (!choice) return { interactive: 'no choice selected' };
+  const token = choiceToken(p, choice);
+  return token ? { token } : { interactive: 'choice cannot be expressed as text' };
+}
+
+function encodeCheckboxAnswer(p: PromptInfo, value: Answer): Encoded {
+  if (p.dynamicChoices) return { interactive: 'choices are computed at runtime' };
+  const idx = Array.isArray(value) ? value : [];
+  if (!idx.length) return { interactive: 'nothing selected' };
+  const tokens: string[] = [];
+  for (const i of idx) {
+    const choice = (p.choices ?? []).find((c) => c.index === i);
+    const token = choice && choiceToken(p, choice, true);
+    if (!token) return { interactive: 'a selected choice cannot be expressed as text' };
+    tokens.push(token);
+  }
+  return { token: tokens.join(',') };
+}
+
+function encodeTextAnswer(p: PromptInfo, value: Answer): Encoded {
+  let s = value === undefined || value === null ? '' : String(value);
+  if (s === '') {
+    if (!hasStaticDefault(p)) return { interactive: 'no value' };
+    s = String(p.default);
+  }
+  if (/^_+$/.test(s)) return { interactive: 'value "_" is reserved by turbo gen' };
+  if (s.startsWith('-')) return { interactive: 'values starting with "-" are asked in the terminal' };
+  if (/[\r\n]/.test(s)) return { interactive: 'multi-line values are asked in the terminal' };
+  return { token: s };
+}
+
 /** Encode one answer as a --args token. */
 export function encodeAnswer(p: PromptInfo, value: Answer): Encoded {
   if (p.conditional) return { interactive: 'conditional prompt (`when`)' };
   if (p.hidden) return { interactive: 'never asked (`when: false`)' };
   if (!isSupported(p)) return { interactive: `"${p.type}" prompts can't be answered via --args` };
-  const type = p.type || 'input';
-  switch (type) {
+  switch (p.type || 'input') {
     case 'confirm':
       return { token: value ? 'true' : 'false' };
-    case 'number': {
-      if (value === undefined || value === '' || !isFinite(Number(value))) {
-        return hasStaticDefault(p) ? { token: String(p.default) } : { interactive: 'no value' };
-      }
-      const s = String(value);
-      return s.startsWith('-') ? { interactive: 'negative numbers are asked in the terminal' } : { token: s };
-    }
+    case 'number':
+      return encodeNumberAnswer(p, value);
     case 'list':
     case 'rawlist':
-    case 'expand': {
-      if (p.dynamicChoices) return { interactive: 'choices are computed at runtime' };
-      const choice = (p.choices ?? []).find((c) => c.index === value);
-      if (!choice) return { interactive: 'no choice selected' };
-      const t = choiceToken(p, choice);
-      return t ? { token: t } : { interactive: 'choice cannot be expressed as text' };
-    }
-    case 'checkbox': {
-      if (p.dynamicChoices) return { interactive: 'choices are computed at runtime' };
-      const idx = Array.isArray(value) ? value : [];
-      if (!idx.length) return { interactive: 'nothing selected' };
-      const tokens: string[] = [];
-      for (const i of idx) {
-        const choice = (p.choices ?? []).find((c) => c.index === i);
-        const t = choice && choiceToken(p, choice, true);
-        if (!t) return { interactive: 'a selected choice cannot be expressed as text' };
-        tokens.push(t);
-      }
-      return { token: tokens.join(',') };
-    }
-    default: {
-      let s = value === undefined || value === null ? '' : String(value);
-      if (s === '') {
-        if (!hasStaticDefault(p)) return { interactive: 'no value' };
-        s = String(p.default);
-      }
-      if (/^_+$/.test(s)) return { interactive: 'value "_" is reserved by turbo gen' };
-      if (s.startsWith('-')) return { interactive: 'values starting with "-" are asked in the terminal' };
-      if (/[\r\n]/.test(s)) return { interactive: 'multi-line values are asked in the terminal' };
-      return { token: s };
-    }
+    case 'expand':
+      return encodeListAnswer(p, value);
+    case 'checkbox':
+      return encodeCheckboxAnswer(p, value);
+    default:
+      return encodeTextAnswer(p, value);
   }
 }
 
@@ -254,20 +265,25 @@ function globDir(glob: string): string {
   return (idx < 0 ? parts.slice(0, -1) : parts.slice(0, idx)).join('/');
 }
 
+function suggestFromFolder(globs: string[], folder: string, base: string): string | undefined {
+  const f = folder.replace(/\\/g, '/').replace(/\/+$/, '');
+  if (!f) return undefined;
+  if (matchesWorkspaceGlobs(`${f}/${base}`, globs)) return `${f}/${base}`;
+  if (!matchesWorkspaceGlobs(f, globs)) return undefined;
+  const parent = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '';
+  return parent ? `${parent}/${base}` : base;
+}
+
+function pickPreferredDir(globs: string[], type: 'app' | 'package'): string {
+  const dirs = globs.filter((g) => !g.startsWith('!')).map(globDir).filter(Boolean);
+  const pattern = type === 'app' ? /(^|\/)apps?$/ : /(^|\/)(packages|libs?|modules)$/;
+  return dirs.find((d) => pattern.test(d)) ?? dirs[0] ?? (type === 'app' ? 'apps' : 'packages');
+}
+
 export function suggestDestination(globs: string[], type: 'app' | 'package', name: string, folder?: string): string {
   const base = packageBaseName(name) || (type === 'app' ? 'my-app' : 'my-package');
-  if (folder) {
-    const f = folder.replace(/\\/g, '/').replace(/\/+$/, '');
-    if (f && matchesWorkspaceGlobs(`${f}/${base}`, globs)) return `${f}/${base}`;
-    if (f && matchesWorkspaceGlobs(f, globs)) {
-      const parent = f.includes('/') ? f.slice(0, f.lastIndexOf('/')) : '';
-      return parent ? `${parent}/${base}` : base;
-    }
-  }
-  const dirs = globs.filter((g) => !g.startsWith('!')).map(globDir).filter(Boolean);
-  const preferred = type === 'app' ? dirs.find((d) => /(^|\/)apps?$/.test(d)) : dirs.find((d) => /(^|\/)(packages|libs?|modules)$/.test(d));
-  const dir = preferred ?? dirs[0] ?? (type === 'app' ? 'apps' : 'packages');
-  return `${dir}/${base}`;
+  const fromFolder = folder ? suggestFromFolder(globs, folder, base) : undefined;
+  return fromFolder ?? `${pickPreferredDir(globs, type)}/${base}`;
 }
 
 export function buildWorkspaceArgs(o: WorkspaceGenOptions): string[] {
