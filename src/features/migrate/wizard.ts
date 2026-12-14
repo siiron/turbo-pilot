@@ -9,7 +9,7 @@ import type { TurboWorkspace } from '../../core/types';
 import {
   blogUrl,
   codemodDocsUrl,
-  CodemodInfo,
+  type CodemodInfo,
   detectLegacyConfig,
   groupVersions,
   migrationPlan,
@@ -17,7 +17,7 @@ import {
   parseSchemaVersion,
   releaseNotesUrl,
   RELEASES_URL,
-  TurboVersions,
+  type TurboVersions,
   UPGRADE_GUIDE_URL,
   upgradeKind,
 } from './codemodCatalog';
@@ -26,16 +26,14 @@ import {
   gitChangedFiles,
   gitStatus,
   previewInSandbox,
-  PreviewResult,
+  type PreviewResult,
   readDeclaredTurbo,
   readInstalledTurboVersion,
   snapshotFiles,
-  TransformResult,
 } from './codemodToolkit';
 import type {
   ApplyLogLine,
   CodemodEntry,
-  FileChange,
   GitInfo,
   HostMessage,
   RegistryInfo,
@@ -47,6 +45,8 @@ import type {
 } from './protocol';
 import { WIZARD_STEPS } from './protocol';
 import type { MigrateService } from './service';
+import { applyCodemodResult, formatApplyLogLine, overviewBlocker, resolveDryRunChain } from './wizardHelpers';
+import { dispatchWizardMessage, openRepoFileAt } from './wizardMessages';
 
 const STATE_KEY = 'turboPilot.migrate.wizards';
 const MAX_LOG_LINES = 800;
@@ -63,7 +63,6 @@ export class MigrateWizard {
   private versions: VersionInfo = { usesPipeline: false, legacyFindings: [] };
   private registry: RegistryInfo = { status: 'loading', distTags: {}, groups: [], prereleases: [] };
   private git: GitInfo = { status: 'loading', files: [] };
-  private turboVersions: TurboVersions | undefined;
   private catalog: CodemodInfo[] = [];
   private busy: string | undefined;
   private abort: AbortController | undefined;
@@ -214,7 +213,6 @@ export class MigrateWizard {
     this.push();
     try {
       const v = await this.svc.versions(this.ws.root, force);
-      this.turboVersions = v;
       this.registry = this.registryInfo(v);
     } catch (e) {
       this.registry = { status: 'error', error: e instanceof Error ? e.message : String(e), distTags: {}, groups: [], prereleases: [] };
@@ -311,7 +309,7 @@ export class MigrateWizard {
   }
 
   private bucket(suffix: string) {
-    return `${path.basename(this.ws.root)}-${this.state.startedAt}${suffix ? '-' + suffix : ''}`;
+    return `${path.basename(this.ws.root)}-${this.state.startedAt}${suffix ? `-${suffix}` : ''}`;
   }
 
   private installCommand(): { command: string; args: string[]; catalog?: string } | undefined {
@@ -378,78 +376,61 @@ export class MigrateWizard {
   // Messages
 
   private async onMessage(m: WebviewMessage) {
-    switch (m.type) {
-      case 'refresh':
-        await this.load(true);
-        return;
-      case 'goto':
-        this.goto(m.step);
-        return;
-      case 'setTarget':
-        this.setTarget(m.choice, m.version);
-        return;
-      case 'setFrom':
-        this.state.fromOverride = m.version?.trim() || undefined;
-        this.recomputePlan();
-        this.push();
-        return;
-      case 'setPrereleases':
-        this.state.includePrereleases = m.on;
-        this.push();
-        return;
-      case 'setForce':
-        this.state.force = m.on;
-        this.push();
-        return;
-      case 'toggleCodemod': {
-        const c = this.state.codemods.find((x) => x.name === m.name);
-        if (c) c.selected = m.on;
-        this.state.combined = undefined;
-        this.push();
-        return;
-      }
-      case 'selectAll':
-        for (const c of this.state.codemods) if (!c.done) c.selected = m.on;
-        this.state.combined = undefined;
-        this.push();
-        return;
-      case 'dryRun':
-        await this.dryRun(m.name);
-        return;
-      case 'openDiff':
-        await this.openDiff(m.name, m.path);
-        return;
-      case 'openRepoFile': {
-        const abs = path.join(this.ws.root, m.path);
-        if (fs.existsSync(abs)) await vscode.window.showTextDocument(vscode.Uri.file(abs), { preview: true, viewColumn: vscode.ViewColumn.One });
-        return;
-      }
-      case 'apply':
-        await this.apply();
-        return;
-      case 'install':
-        await this.install();
-        return;
-      case 'verify':
-        await this.verify(m.kind);
-        return;
-      case 'finish':
-        await this.finish();
-        return;
-      case 'cancel':
-        this.abort?.abort();
-        return;
-      case 'clearLog':
-        this.state.log = [];
-        this.push();
-        return;
-      case 'reset':
-        await this.reset();
-        return;
-      case 'openScm':
-        await vscode.commands.executeCommand('workbench.view.scm');
-        return;
-    }
+    await dispatchWizardMessage(
+      {
+        load: (force) => this.load(force),
+        goto: (step) => this.goto(step),
+        setTarget: (choice, version) => this.setTarget(choice, version),
+        setFromOverride: (version) => this.setFromOverride(version),
+        setPrereleases: (on) => this.setPrereleases(on),
+        setForce: (on) => this.setForce(on),
+        toggleCodemod: (name, on) => this.toggleCodemod(name, on),
+        selectAllCodemods: (on) => this.selectAllCodemods(on),
+        dryRun: (name) => this.dryRun(name),
+        openDiff: (name, rel) => this.openDiff(name, rel),
+        openRepoFile: (rel) => openRepoFileAt(this.ws.root, rel),
+        apply: () => this.apply(),
+        install: () => this.install(),
+        verify: (kind) => this.verify(kind),
+        finish: () => this.finish(),
+        cancel: () => this.abort?.abort(),
+        clearLog: () => {
+          this.state.log = [];
+          this.push();
+        },
+        reset: () => this.reset(),
+      },
+      m,
+    );
+  }
+
+  private setFromOverride(version: string | undefined) {
+    this.state.fromOverride = version;
+    this.recomputePlan();
+    this.push();
+  }
+
+  private setPrereleases(on: boolean) {
+    this.state.includePrereleases = on;
+    this.push();
+  }
+
+  private setForce(on: boolean) {
+    this.state.force = on;
+    this.push();
+  }
+
+  private toggleCodemod(name: string, on: boolean) {
+    const c = this.state.codemods.find((x) => x.name === name);
+    if (c) c.selected = on;
+    this.state.combined = undefined;
+    this.push();
+  }
+
+  private selectAllCodemods(on: boolean) {
+    for (const c of this.state.codemods) if (!c.done) c.selected = on;
+    this.state.combined = undefined;
+    this.push();
   }
 
   private goto(step: WizardStep) {
@@ -465,11 +446,13 @@ export class MigrateWizard {
   }
 
   private overviewBlocker(): string | undefined {
-    if (!this.targetVersion) return 'Choose a target version.';
-    if (!this.effectiveFrom) return 'Could not detect the current turbo version: enter it manually.';
-    if (this.git.status === 'dirty' && !this.state.force && this.state.applyStatus === 'idle')
-      return 'Your git working tree has uncommitted changes. Commit or stash them, or check "Force".';
-    return undefined;
+    return overviewBlocker({
+      targetVersion: this.targetVersion,
+      effectiveFrom: this.effectiveFrom,
+      git: this.git,
+      force: this.state.force,
+      applyStatus: this.state.applyStatus,
+    });
   }
 
   private canLeaveOverview() {
@@ -505,21 +488,26 @@ export class MigrateWizard {
 
   private async dryRun(name?: string) {
     if (this.busy) return;
-    const to = this.targetVersion;
-    const sel = this.selected.filter((c) => !c.done);
-    let chain: CodemodEntry[];
-    if (name) {
-      const target = this.state.codemods.find((c) => c.name === name);
-      if (!target) return;
-      const idx = this.state.codemods.indexOf(target);
-      chain = this.state.codemods.filter((c, i) => i <= idx && (c.selected || c === target) && !c.done);
-    } else chain = sel;
-    if (!chain.length) {
+    const resolved = resolveDryRunChain(this.state.codemods, this.selected, name);
+    if (!resolved) {
       void vscode.window.showInformationMessage('No codemods selected.');
       return;
     }
-    const isFull = !name || (chain.length === sel.length && chain.every((c, i) => sel[i] === c));
+    const { chain, isFull } = resolved;
     this.abort = new AbortController();
+    this.beginDryRun(chain, isFull, name);
+    try {
+      await this.executeDryRun(chain, isFull, this.targetVersion);
+    } catch (e) {
+      this.failDryRun(chain, isFull, e instanceof Error ? e.message : String(e));
+    } finally {
+      this.abort = undefined;
+      this.setBusy(undefined);
+      this.push();
+    }
+  }
+
+  private beginDryRun(chain: CodemodEntry[], isFull: boolean, name?: string) {
     this.setBusy(name ? `Dry run: ${name}…` : `Dry run of ${chain.length} codemods…`);
     for (const c of chain) {
       c.status = 'running';
@@ -529,92 +517,84 @@ export class MigrateWizard {
     this.state.previewError = undefined;
     this.push();
     this.appendLog({ text: `Dry run (sandbox copy): ${chain.map((c) => c.name).join(', ')}`, kind: 'cmd' });
-    try {
-      const res = await previewInSandbox(this.svc.toolkit, this.ws.root, chain.map((c) => c.name), {
-        toVersion: to,
-        signal: this.abort.signal,
-        onOutput: this.sink(),
-        onStep: (step) => {
-          const c = this.state.codemods.find((x) => x.name === step.name);
-          if (!c) return;
-          this.previewSteps.set(step.name, step);
-          this.applyResult(c, step.result, step.files, 'previewed');
-          this.push();
-        },
-      });
-      if (isFull) {
-        this.preview = res;
-        this.state.combined = res.combined;
-        this.state.previewStatus = 'succeeded';
-      }
-      const changed = res.steps.filter((s) => s.files.length).length;
-      this.appendLog({ text: `Dry run finished: ${changed} of ${res.steps.length} codemods would change files (${res.combined.length} files total).`, kind: 'ok' });
-    } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
-      for (const c of chain) if (c.status === 'running') c.status = 'pending';
-      if (isFull) this.state.previewStatus = 'failed';
-      this.state.previewError = msg;
-      this.appendLog({ text: msg, kind: 'err' });
-    } finally {
-      this.abort = undefined;
-      this.setBusy(undefined);
-      this.push();
-    }
   }
 
-  private applyResult(c: CodemodEntry, result: TransformResult | undefined, files: FileChange[], changedStatus: 'previewed' | 'applied') {
-    c.files = files;
-    const fileErr = result && Object.entries(result.changes).find(([, v]) => v.error);
-    if (result?.fatalError || fileErr) {
-      c.status = 'failed';
-      c.error = result?.fatalError ?? `${fileErr![0]}: ${fileErr![1].error}`;
-    } else {
-      c.status = files.length ? changedStatus : 'no-changes';
-      c.error = undefined;
+  private async executeDryRun(chain: CodemodEntry[], isFull: boolean, to: string | undefined) {
+    const res = await previewInSandbox(this.svc.toolkit, this.ws.root, chain.map((c) => c.name), {
+      toVersion: to,
+      signal: this.abort?.signal,
+      onOutput: this.sink(),
+      onStep: (step) => {
+        const c = this.state.codemods.find((x) => x.name === step.name);
+        if (!c) return;
+        this.previewSteps.set(step.name, step);
+        applyCodemodResult(c, step.result, step.files, 'previewed');
+        this.push();
+      },
+    });
+    if (isFull) {
+      this.preview = res;
+      this.state.combined = res.combined;
+      this.state.previewStatus = 'succeeded';
     }
+    const changed = res.steps.filter((s) => s.files.length).length;
+    this.appendLog({
+      text: `Dry run finished: ${changed} of ${res.steps.length} codemods would change files (${res.combined.length} files total).`,
+      kind: 'ok',
+    });
+  }
+
+  private failDryRun(chain: CodemodEntry[], isFull: boolean, msg: string) {
+    for (const c of chain) if (c.status === 'running') c.status = 'pending';
+    if (isFull) this.state.previewStatus = 'failed';
+    this.state.previewError = msg;
+    this.appendLog({ text: msg, kind: 'err' });
   }
 
   private async openDiff(name: string | undefined, rel: string) {
     if (name) {
-      const step = this.previewSteps.get(name);
-      if (!step || !step.after.has(rel) && !step.before.has(rel)) {
-        const pick = await vscode.window.showInformationMessage(`The preview for ${name} has expired. Run the dry run again?`, 'Dry Run');
-        if (pick) await this.dryRun(name);
-        return;
-      }
-      await this.svc.openDiff(
-        this.ws.root,
-        rel,
-        { bucket: this.bucket(`${name}-after`), content: step.after.get(rel) ?? '' },
-        { bucket: this.bucket(`${name}-before`), content: step.before.get(rel) },
-        `${rel} (${name})`,
-      );
+      await this.openNamedDiff(name, rel);
       return;
     }
-    if (!this.preview || !this.preview.final.has(rel) && !this.preview.original.has(rel)) {
+    await this.openCombinedDiff(rel);
+  }
+
+  private async openNamedDiff(name: string, rel: string) {
+    const step = this.previewSteps.get(name);
+    if (!step || (!step.after.has(rel) && !step.before.has(rel))) {
+      const pick = await vscode.window.showInformationMessage(`The preview for ${name} has expired. Run the dry run again?`, 'Dry Run');
+      if (pick) await this.dryRun(name);
+      return;
+    }
+    await this.svc.openDiff(
+      this.ws.root,
+      rel,
+      { bucket: this.bucket(`${name}-after`), content: step.after.get(rel) ?? '' },
+      { bucket: this.bucket(`${name}-before`), content: step.before.get(rel) },
+      `${rel} (${name})`,
+    );
+  }
+
+  private async openCombinedDiff(rel: string) {
+    if (!this.preview || (!this.preview.final.has(rel) && !this.preview.original.has(rel))) {
       const pick = await vscode.window.showInformationMessage('The combined preview has expired. Run the dry run again?', 'Dry Run');
       if (pick) await this.dryRun();
       return;
     }
-    await this.svc.openDiff(this.ws.root, rel, { bucket: this.bucket('final'), content: this.preview.final.get(rel) ?? '' }, undefined, `${rel} (current ↔ after all codemods)`);
+    await this.svc.openDiff(
+      this.ws.root,
+      rel,
+      { bucket: this.bucket('final'), content: this.preview.final.get(rel) ?? '' },
+      undefined,
+      `${rel} (current ↔ after all codemods)`,
+    );
   }
 
   // -------------------------------------------------------------------------------------------
   // Apply / install / verify
 
   private async apply() {
-    if (this.busy) return;
-    const blocker = this.overviewBlocker();
-    if (blocker) {
-      void vscode.window.showWarningMessage(blocker);
-      return;
-    }
-    await this.loadGit();
-    if (this.git.status === 'dirty' && !this.state.force) {
-      this.push();
-      void vscode.window.showWarningMessage('The git working tree is not clean. Commit/stash your changes or enable "Force" on the Overview step.');
-      return;
-    }
+    if (this.busy || !(await this.guardApply())) return;
     const todo = this.selected.filter((c) => !c.done);
     const to = this.targetVersion;
     this.abort = new AbortController();
@@ -626,29 +606,8 @@ export class MigrateWizard {
       // Like `codemod migrate`: stop the daemon so it does not hold on to stale config.
       await this.tc.cli.exec(this.ws.root, this.ws.packageManager, ['daemon', 'stop'], { timeoutMs: 20_000 }).catch(() => undefined);
     }
-    let failed = false;
     try {
-      for (const c of todo) {
-        if (this.abort.signal.aborted) throw new Error('Cancelled');
-        c.status = 'running';
-        this.push();
-        this.appendLog({ text: `▸ ${c.name}`, kind: 'cmd' });
-        const before = await snapshotFiles(this.ws.root);
-        const [result] = await this.svc.toolkit.run(this.ws.root, [c.name], { toVersion: to, onOutput: this.sink(), signal: this.abort.signal });
-        const after = await snapshotFiles(this.ws.root);
-        this.applyResult(c, result, compareSnapshots(before, after), 'applied');
-        const isFailed = (c.status as CodemodEntry['status']) === 'failed';
-        c.done = !isFailed;
-        this.appendLog({
-          text: isFailed ? `✗ ${c.name}: ${c.error}` : c.files?.length ? `✓ ${c.name}: ${c.files.map((f) => f.path).join(', ')}` : `✓ ${c.name}: no changes needed`,
-          kind: isFailed ? 'err' : 'ok',
-        });
-        this.push();
-        if (isFailed) {
-          failed = true;
-          break;
-        }
-      }
+      const failed = await this.applyCodemods(todo, to);
       this.state.applyStatus = failed ? 'failed' : 'succeeded';
     } catch (e) {
       for (const c of todo) if (c.status === 'running') c.status = 'pending';
@@ -662,6 +621,49 @@ export class MigrateWizard {
     }
   }
 
+  private async guardApply(): Promise<boolean> {
+    const blocker = this.overviewBlocker();
+    if (blocker) {
+      void vscode.window.showWarningMessage(blocker);
+      return false;
+    }
+    await this.loadGit();
+    if (this.git.status === 'dirty' && !this.state.force) {
+      this.push();
+      void vscode.window.showWarningMessage('The git working tree is not clean. Commit/stash your changes or enable "Force" on the Overview step.');
+      return false;
+    }
+    return true;
+  }
+
+  /** Apply each pending codemod in order. Returns true when one failed. */
+  private async applyCodemods(todo: CodemodEntry[], to: string | undefined): Promise<boolean> {
+    for (const c of todo) {
+      if (this.abort?.signal.aborted) throw new Error('Cancelled');
+      if (await this.applyOneCodemod(c, to)) return true;
+    }
+    return false;
+  }
+
+  /** Apply one codemod. Returns true when it failed. */
+  private async applyOneCodemod(c: CodemodEntry, to: string | undefined): Promise<boolean> {
+    c.status = 'running';
+    this.push();
+    this.appendLog({ text: `▸ ${c.name}`, kind: 'cmd' });
+    const before = await snapshotFiles(this.ws.root);
+    const [result] = await this.svc.toolkit.run(this.ws.root, [c.name], {
+      toVersion: to,
+      onOutput: this.sink(),
+      signal: this.abort?.signal,
+    });
+    const status = applyCodemodResult(c, result, compareSnapshots(before, await snapshotFiles(this.ws.root)), 'applied');
+    const failed = status === 'failed';
+    c.done = !failed;
+    this.appendLog(formatApplyLogLine(c));
+    this.push();
+    return failed;
+  }
+
   private async install() {
     if (this.busy) return;
     const cmd = this.installCommand();
@@ -673,27 +675,8 @@ export class MigrateWizard {
     this.setBusy(`Installing turbo@${to}…`);
     this.push();
     try {
-      if (cmd.catalog) this.updateCatalog(cmd.catalog, to);
-      this.appendLog({ text: `$ ${toCommandLine(cmd.command, cmd.args)}`, kind: 'cmd' });
-      const res = await spawnProcess(cmd.command, cmd.args, {
-        cwd: this.ws.root,
-        signal: this.abort.signal,
-        timeoutMs: 15 * 60_000,
-        maxBuffer: 64_000,
-        onStdout: this.sink(),
-        onStderr: this.sink(),
-      });
-      if (this.abort.signal.aborted) throw new Error('Cancelled');
-      if (res.code !== 0) throw new Error(`${cmd.command} exited with code ${res.code}`);
-      this.tc.cli.clearCache();
-      const installed = readInstalledTurboVersion(this.ws.root);
-      this.versions.installed = installed;
-      this.versions.declared = readDeclaredTurbo(this.ws.root).range;
-      if (installed && normalizeVersion(installed) !== normalizeVersion(to)) {
-        throw new Error(`Expected turbo@${to} but node_modules contains ${installed}.`);
-      }
+      await this.runInstall(cmd, to);
       this.state.installStatus = 'succeeded';
-      this.appendLog({ text: `✓ turbo ${installed ?? to} installed`, kind: 'ok' });
     } catch (e) {
       this.state.installStatus = 'failed';
       this.state.installError = e instanceof Error ? e.message : String(e);
@@ -705,6 +688,29 @@ export class MigrateWizard {
       this.ws = this.tc.workspace.current ?? this.ws;
       this.push();
     }
+  }
+
+  private async runInstall(cmd: { command: string; args: string[]; catalog?: string }, to: string) {
+    if (cmd.catalog) this.updateCatalog(cmd.catalog, to);
+    this.appendLog({ text: `$ ${toCommandLine(cmd.command, cmd.args)}`, kind: 'cmd' });
+    const res = await spawnProcess(cmd.command, cmd.args, {
+      cwd: this.ws.root,
+      signal: this.abort?.signal,
+      timeoutMs: 15 * 60_000,
+      maxBuffer: 64_000,
+      onStdout: this.sink(),
+      onStderr: this.sink(),
+    });
+    if (this.abort?.signal.aborted) throw new Error('Cancelled');
+    if (res.code !== 0) throw new Error(`${cmd.command} exited with code ${res.code}`);
+    this.tc.cli.clearCache();
+    const installed = readInstalledTurboVersion(this.ws.root);
+    this.versions.installed = installed;
+    this.versions.declared = readDeclaredTurbo(this.ws.root).range;
+    if (installed && normalizeVersion(installed) !== normalizeVersion(to)) {
+      throw new Error(`Expected turbo@${to} but node_modules contains ${installed}.`);
+    }
+    this.appendLog({ text: `✓ turbo ${installed ?? to} installed`, kind: 'ok' });
   }
 
   /** pnpm/yarn catalogs: bump `turbo` in the catalog file (like `codemod migrate`). */

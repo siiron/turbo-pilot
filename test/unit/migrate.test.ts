@@ -17,6 +17,8 @@ import {
 } from '../../src/features/migrate/codemodCatalog';
 import { compareSnapshots, diffStats, parseGitStatus, parseRunnerOutput } from '../../src/features/migrate/codemodToolkit';
 import { LIST_MARKER, RESULT_MARKER, START_MARKER } from '../../src/features/migrate/runnerScript';
+import type { CodemodEntry } from '../../src/features/migrate/protocol';
+import { applyCodemodResult, overviewBlocker, resolveDryRunChain } from '../../src/features/migrate/wizardHelpers';
 
 const names = (list: { name: string }[]) => list.map((t) => t.name);
 
@@ -110,6 +112,49 @@ describe('versions', () => {
     expect(codemodDocsUrl('rename-pipeline')).toBe('https://turborepo.com/docs/reference/turbo-codemod#rename-pipeline');
     expect(blogUrl('2.5.3')).toBe('https://turborepo.com/blog/turbo-2-5');
     expect(blogUrl('2.5.3-canary.1')).toBeUndefined();
+  });
+});
+
+function entry(partial: Partial<CodemodEntry> & Pick<CodemodEntry, 'name'>): CodemodEntry {
+  return {
+    description: '',
+    introducedIn: '2.0.0',
+    idempotent: true,
+    docsUrl: '',
+    selected: true,
+    status: 'pending',
+    ...partial,
+  };
+}
+
+describe('wizardHelpers', () => {
+  it('blocks overview until target/from/git are ready', () => {
+    expect(overviewBlocker({ targetVersion: undefined, effectiveFrom: '1.0.0', git: { status: 'clean', files: [] }, force: false, applyStatus: 'idle' })).toMatch(/target/);
+    expect(overviewBlocker({ targetVersion: '2.0.0', effectiveFrom: undefined, git: { status: 'clean', files: [] }, force: false, applyStatus: 'idle' })).toMatch(/current turbo/);
+    expect(overviewBlocker({ targetVersion: '2.0.0', effectiveFrom: '1.0.0', git: { status: 'dirty', files: [] }, force: false, applyStatus: 'idle' })).toMatch(/uncommitted/);
+    expect(overviewBlocker({ targetVersion: '2.0.0', effectiveFrom: '1.0.0', git: { status: 'dirty', files: [] }, force: true, applyStatus: 'idle' })).toBeUndefined();
+  });
+
+  it('resolves dry-run chains for full selection and named targets', () => {
+    const a = entry({ name: 'a' });
+    const b = entry({ name: 'b' });
+    const c = entry({ name: 'c', selected: false });
+    expect(resolveDryRunChain([a, b, c], [a, b])).toEqual({ chain: [a, b], isFull: true });
+    expect(resolveDryRunChain([a, b, c], [a, b], 'b')?.chain.map((x) => x.name)).toEqual(['a', 'b']);
+    expect(resolveDryRunChain([a, b, c], [a, b], 'missing')).toBeUndefined();
+    const onlyB = entry({ name: 'b' });
+    const unselectedA = entry({ name: 'a', selected: false });
+    expect(resolveDryRunChain([unselectedA, onlyB, c], [], 'b')?.chain.map((x) => x.name)).toEqual(['b']);
+  });
+
+  it('maps transform results onto codemod entries', () => {
+    const c = entry({ name: 'rename-pipeline' });
+    expect(applyCodemodResult(c, { name: 'rename-pipeline', changes: {} }, [], 'previewed')).toBe('no-changes');
+    expect(applyCodemodResult(c, { name: 'rename-pipeline', changes: {}, fatalError: 'boom' }, [], 'applied')).toBe('failed');
+    expect(c.error).toBe('boom');
+    expect(
+      applyCodemodResult(c, undefined, [{ path: 'turbo.json', additions: 1, deletions: 0, kind: 'modified' }], 'previewed'),
+    ).toBe('previewed');
   });
 });
 

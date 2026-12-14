@@ -155,19 +155,26 @@ export function detectLegacyConfig(json: TurboJson | undefined): LegacyFinding[]
   if (json.pipeline && !json.tasks) out.push({ key: 'pipeline', message: '`pipeline` was renamed to `tasks` in Turborepo 2.0' });
   if ('globalDotEnv' in json) out.push({ key: 'globalDotEnv', message: '`globalDotEnv` was removed in 2.0 (use `globalDependencies`)' });
   if ('experimentalUI' in json) out.push({ key: 'experimentalUI', message: '`experimentalUI` was renamed to `ui` in 2.0' });
-  const tasks = (json.tasks ?? json.pipeline ?? {}) as Record<string, Record<string, unknown>>;
+  const keys = collectLegacyTaskKeys((json.tasks ?? json.pipeline ?? {}) as Record<string, Record<string, unknown>>);
+  if (keys.has('outputMode')) out.push({ key: 'outputMode', message: '`outputMode` was renamed to `outputLogs` in 2.0' });
+  if (keys.has('dotEnv')) out.push({ key: 'dotEnv', message: '`dotEnv` was removed in 2.0 (use `inputs`)' });
+  if (keys.has('$dependsOn') || (json.globalDependencies ?? []).some((d) => d.startsWith('$'))) {
+    out.push({ key: '$env', message: '`$ENV_VAR` entries in `dependsOn`/`globalDependencies` should move to `env`/`globalEnv`' });
+  }
+  return out;
+}
+
+function collectLegacyTaskKeys(tasks: Record<string, Record<string, unknown>>): Set<string> {
   const keys = new Set<string>();
   for (const def of Object.values(tasks)) {
     if (!def || typeof def !== 'object') continue;
     if ('outputMode' in def) keys.add('outputMode');
     if ('dotEnv' in def) keys.add('dotEnv');
-    if (Array.isArray(def.dependsOn) && def.dependsOn.some((d) => typeof d === 'string' && d.startsWith('$'))) keys.add('$dependsOn');
+    if (Array.isArray(def.dependsOn) && def.dependsOn.some((d) => typeof d === 'string' && d.startsWith('$'))) {
+      keys.add('$dependsOn');
+    }
   }
-  if (keys.has('outputMode')) out.push({ key: 'outputMode', message: '`outputMode` was renamed to `outputLogs` in 2.0' });
-  if (keys.has('dotEnv')) out.push({ key: 'dotEnv', message: '`dotEnv` was removed in 2.0 (use `inputs`)' });
-  if (keys.has('$dependsOn') || (json.globalDependencies ?? []).some((d) => d.startsWith('$')))
-    out.push({ key: '$env', message: '`$ENV_VAR` entries in `dependsOn`/`globalDependencies` should move to `env`/`globalEnv`' });
-  return out;
+  return keys;
 }
 
 // ---------------------------------------------------------------------------------------------
