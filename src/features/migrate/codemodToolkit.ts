@@ -180,34 +180,44 @@ export class CodemodToolkit {
 
   private async install(onOutput?: OutputSink, signal?: AbortSignal): Promise<{ dir: string; version: string }> {
     fs.mkdirSync(this.baseDir, { recursive: true });
-    let latest: string | undefined;
     const view = await spawnProcess(this.npm, ['view', '@turbo/codemod', 'version'], { cwd: this.baseDir, timeoutMs: 30_000, signal });
-    if (view.code === 0) latest = semver.valid(view.stdout.trim()) ?? undefined;
+    const latest = view.code === 0 ? (semver.valid(view.stdout.trim()) ?? undefined) : undefined;
     const installed = this.installedVersions();
     const version = latest ?? installed[0];
     if (!version) throw new Error(`Could not reach the npm registry to download @turbo/codemod.\n${stripAnsi(view.stderr).trim().slice(0, 500)}`);
-    const dir = path.join(this.baseDir, version);
-    const pkg = path.join(dir, 'node_modules', '@turbo', 'codemod');
     if (!installed.includes(version)) {
-      fs.mkdirSync(dir, { recursive: true });
-      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'turbo-pilot-codemod', private: true }, null, 2));
-      onOutput?.(`Installing @turbo/codemod@${version}…\n`);
-      this.opts.log?.(`Installing @turbo/codemod@${version} into ${dir}`);
-      const res = await spawnProcess(
-        this.npm,
-        ['install', `@turbo/codemod@${version}`, '--no-audit', '--no-fund', '--no-package-lock', '--loglevel=error', '--ignore-scripts'],
-        { cwd: dir, timeoutMs: 300_000, signal, maxBuffer: 64_000, onStdout: (t) => onOutput?.(t), onStderr: (t) => onOutput?.(t, 'err') },
-      );
-      if (res.code !== 0 || !fs.existsSync(path.join(pkg, 'package.json'))) {
-        if (installed[0]) return this.finalize(installed[0]);
-        throw new Error(`npm install @turbo/codemod@${version} failed (exit ${res.code}): ${stripAnsi(res.stderr).trim().slice(0, 800)}`);
-      }
-      // Remove older installs.
-      for (const old of installed) {
-        if (old !== version) fs.rmSync(path.join(this.baseDir, old), { recursive: true, force: true });
-      }
+      const fallback = await this.downloadCodemod(version, installed, onOutput, signal);
+      if (fallback) return this.finalize(fallback);
     }
     return this.finalize(version);
+  }
+
+  /** Install `@turbo/codemod@version` into the toolkit cache. Returns a fallback version when install fails. */
+  private async downloadCodemod(
+    version: string,
+    installed: string[],
+    onOutput?: OutputSink,
+    signal?: AbortSignal,
+  ): Promise<string | undefined> {
+    const dir = path.join(this.baseDir, version);
+    const pkg = path.join(dir, 'node_modules', '@turbo', 'codemod');
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'turbo-pilot-codemod', private: true }, null, 2));
+    onOutput?.(`Installing @turbo/codemod@${version}…\n`);
+    this.opts.log?.(`Installing @turbo/codemod@${version} into ${dir}`);
+    const res = await spawnProcess(
+      this.npm,
+      ['install', `@turbo/codemod@${version}`, '--no-audit', '--no-fund', '--no-package-lock', '--loglevel=error', '--ignore-scripts'],
+      { cwd: dir, timeoutMs: 300_000, signal, maxBuffer: 64_000, onStdout: (t) => onOutput?.(t), onStderr: (t) => onOutput?.(t, 'err') },
+    );
+    if (res.code !== 0 || !fs.existsSync(path.join(pkg, 'package.json'))) {
+      if (installed[0]) return installed[0];
+      throw new Error(`npm install @turbo/codemod@${version} failed (exit ${res.code}): ${stripAnsi(res.stderr).trim().slice(0, 800)}`);
+    }
+    for (const old of installed) {
+      if (old !== version) fs.rmSync(path.join(this.baseDir, old), { recursive: true, force: true });
+    }
+    return undefined;
   }
 
   /**
