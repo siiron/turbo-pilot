@@ -36,6 +36,7 @@ import {
   taskNameFromString,
   watchPackageTaskArgs,
 } from '../../src/features/taskRunner/commandLogic';
+import { flagModified, packageHasAnyTask, previewArgs, snapshotOptions } from '../../src/webviews/runOptions/state';
 
 const fixture = path.resolve(__dirname, '../../fixtures/sample-monorepo');
 
@@ -299,5 +300,25 @@ describe('commandLogic', () => {
     expect(recordIdFromArg('r3')).toBe('r3');
     expect(recordIdFromArg('')).toBeUndefined();
     expect(recordIdFromArg(null)).toBeUndefined();
+  });
+});
+
+describe('runOptions webview state helpers', () => {
+  it('splits preview args, deduplicates defaults, and checks package tasks & flags', () => {
+    const opts = defaultRunOptions({ tasks: ['build'], flags: { ui: 'tui', force: true, only: false }, passThrough: '--watch' });
+    expect(previewArgs(opts, ['--ui=stream', '--color'])).toEqual({
+      main: ['run', 'build', '--force', '--ui=tui'],
+      defaults: ['--color'],
+      pass: ['--', '--watch'],
+    });
+    expect(snapshotOptions(opts).flags).toEqual({ ui: 'tui', force: true });
+
+    const forceSpec = RUN_FLAGS.find((f) => f.name === 'force');
+    const onlySpec = RUN_FLAGS.find((f) => f.name === 'only');
+    expect(forceSpec && flagModified(opts, forceSpec)).toBe(true);
+    expect(onlySpec && flagModified(opts, onlySpec)).toBe(false);
+
+    expect(packageHasAnyTask(['build', 'lint'], ['web#build'])).toBe(true);
+    expect(packageHasAnyTask(['lint'], ['build'])).toBe(false);
   });
 });
