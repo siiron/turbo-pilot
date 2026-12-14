@@ -9,6 +9,12 @@ import {
   parseDependsOn,
   summarizePackageTurboJson,
 } from '../../src/features/details/model';
+import {
+  countExternalDepTypes,
+  filterExternalDeps,
+  formatCacheStatus,
+  getTaskBadges,
+} from '../../src/webviews/details/state';
 
 const fixture = path.resolve(__dirname, '../../fixtures/sample-monorepo');
 const readPkg = (p: string) => JSON.parse(fs.readFileSync(p, 'utf8'));
@@ -94,5 +100,93 @@ describe('package details model', () => {
     expect(m.kind).toBe('root');
     expect(m.scriptsOnly).toEqual(['build', 'dev', 'lint']);
     expect(m.tasks.every((t) => !t.inTurboJson)).toBe(true);
+  });
+});
+
+describe('details webview state helpers', () => {
+  const makeGraphTask = (over: Partial<Parameters<typeof formatCacheStatus>[0]> = {}) => ({
+    id: 'web#build',
+    task: 'build',
+    package: 'web',
+    directory: 'apps/web',
+    hash: 'abc',
+    cacheStatus: 'MISS',
+    cacheLocal: false,
+    cacheRemote: false,
+    timeSaved: 0,
+    cacheDisabled: false,
+    persistent: false,
+    interactive: false,
+    dependsOn: [],
+    dependencies: [],
+    dependents: [],
+    with: [],
+    inputs: {},
+    outputs: [],
+    expandedOutputs: [],
+    env: { specified: [], configured: [], inferred: [], passThrough: [] },
+    resolvedTaskDefinition: {},
+    ...over,
+  });
+
+  it('formats dry-run cache status labels', () => {
+    expect(formatCacheStatus(makeGraphTask())).toBe('MISS');
+    expect(formatCacheStatus(makeGraphTask({ cacheDisabled: true }))).toBe('caching disabled');
+    expect(formatCacheStatus(makeGraphTask({ cacheStatus: 'HIT', cacheLocal: true }))).toBe('HIT (local)');
+    expect(formatCacheStatus(makeGraphTask({ cacheStatus: 'HIT', cacheLocal: true, cacheRemote: true }))).toBe('HIT (local) (remote)');
+  });
+
+  it('derives task badges for turbo, script-only, and cached tasks', () => {
+    const plain = {
+      name: 'format',
+      taskId: 'web#format',
+      command: 'biome format',
+      inTurboJson: false,
+      cache: false,
+      persistent: false,
+      interactive: false,
+      dependsOn: [],
+      sources: [],
+    };
+    expect(getTaskBadges(plain).map((b) => b.text)).toEqual(['not in turbo.json']);
+
+    const dev = {
+      name: 'dev',
+      taskId: 'web#dev',
+      inTurboJson: true,
+      cache: false,
+      persistent: true,
+      interactive: true,
+      dependsOn: [],
+      sources: [],
+    };
+    expect(getTaskBadges(dev).map((b) => b.text)).toEqual(['cache: false', 'persistent', 'interactive', 'no script']);
+
+    const cached = {
+      name: 'build',
+      taskId: 'web#build',
+      command: 'tsc',
+      inTurboJson: true,
+      cache: true,
+      persistent: false,
+      interactive: false,
+      dependsOn: [],
+      sources: [],
+    };
+    expect(getTaskBadges(cached, makeGraphTask({ cacheStatus: 'HIT', cacheLocal: true })).map((b) => b.text)).toEqual(['cacheable', 'HIT']);
+  });
+
+  it('filters and counts external dependencies by type', () => {
+    const deps = [
+      { name: 'react', range: '^19.0.0', type: 'dependencies' as const, internal: false },
+      { name: 'typescript', range: '^5.0.0', type: 'devDependencies' as const, internal: false },
+      { name: 'vitest', range: '^5.0.0', type: 'devDependencies' as const, internal: false },
+    ];
+    expect(countExternalDepTypes(deps)).toEqual([
+      ['dependencies', 1],
+      ['devDependencies', 2],
+    ]);
+    expect(filterExternalDeps(deps, 'dev').map((d) => d.name)).toEqual(['typescript', 'vitest']);
+    expect(filterExternalDeps(deps, 'REACT').map((d) => d.name)).toEqual(['react']);
   });
 });
