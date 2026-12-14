@@ -3,5 +3,7 @@ dist/
 out/
 *.vsix
 .vscode-test/
+.vscode/settings.json
 fixtures/**/node_modules/
 fixtures/**/.turbo/
+fixtures/**/.cursor/
