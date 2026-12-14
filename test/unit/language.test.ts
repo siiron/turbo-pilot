@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  packageScriptHoverMarkdown,
+  resolveDocumentLinks,
+  turboRefHoverMarkdown,
+} from '../../src/features/language/languagePresentation';
+import {
   analyzeTurboJson,
   collectTaskRefs,
   completionCandidates,
@@ -219,5 +224,36 @@ describe('navigation helpers', () => {
     expect(describeRef(refs.find((r) => r.value === '^build')!)).toContain('topological');
     expect(describeRef(refs.find((r) => r.value === 'web#dev')!)).toContain('web');
     expect(describeRef(refs.find((r) => r.kind === 'with')!)).toContain('Runs alongside');
+  });
+});
+
+describe('languagePresentation', () => {
+  const text = `{ "extends": ["//"], "tasks": { "build": { "dependsOn": ["^build", "web#dev"] } } }`;
+
+  it('builds turbo ref hover markdown with targets', () => {
+    const ref = collectTaskRefs(text).find((r) => r.value === 'web#dev')!;
+    const md = turboRefHoverMarkdown(ref, model, root, text);
+    expect(md).toContain('web\\#dev');
+    expect(md).toContain('next dev');
+    expect(md).toContain('Targets 1 package');
+  });
+
+  it('builds package script hover for missing and located tasks', () => {
+    expect(packageScriptHoverMarkdown('orphan', false, [])).toContain('not configured');
+    expect(
+      packageScriptHoverMarkdown('build', false, [
+        { file: '/r/turbo.json', relativePath: 'turbo.json', key: 'build', definition: { dependsOn: ['^build'] } },
+      ]),
+    ).toMatch(/turbo task.*build[\s\S]*Before it runs/);
+  });
+
+  it('resolves unambiguous document links', () => {
+    const links = resolveDocumentLinks(text, model, { isRoot: false, packageName: 'web' }, '/r/turbo.json', (pkgJson, script) => {
+      if (pkgJson.endsWith('web/package.json') && script === 'dev') return { line: 4, character: 4 };
+      return undefined;
+    });
+    expect(links.some((l) => l.tooltip === 'Open root turbo.json' && l.targetPath === '/r/turbo.json')).toBe(true);
+    const scriptLink = links.find((l) => l.tooltip.includes('web#dev') || l.tooltip.includes('"dev"'));
+    expect(scriptLink).toMatchObject({ targetPath: '/r/apps/web/package.json', line: 4, character: 4 });
   });
 });
