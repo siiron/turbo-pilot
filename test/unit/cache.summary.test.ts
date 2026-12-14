@@ -16,6 +16,14 @@ import {
   timeAgo,
   toView,
 } from '../../src/features/cache/summary';
+import {
+  describeTaskDiffReasons,
+  filterTasks,
+  getTimedTasks,
+  niceStep,
+  pkgFile,
+  sortTasks,
+} from '../../src/webviews/runSummary/state';
 
 const ROOT = path.resolve('/repo');
 const SUMMARY_PATH = path.join(ROOT, '.turbo', 'runs', 'abc.json');
@@ -180,5 +188,63 @@ describe('diffRuns', () => {
     expect(d.globalExternalDepsChanged).toBe(true);
     expect(d.tasks.find((t) => t.taskId === 'gone#build')?.kind).toBe('removed');
     expect(d.tasks.find((t) => t.taskId === 'new#build')?.kind).toBe('added');
+  });
+});
+
+describe('runSummary webview state helpers', () => {
+  it('picks readable Gantt axis steps', () => {
+    expect(niceStep(6000)).toBe(1000);
+    expect(niceStep(12000)).toBe(2000);
+    expect(niceStep(15000)).toBe(2500);
+    expect(niceStep(30000)).toBe(5000);
+  });
+
+  it('joins package files preserving directory separator style', () => {
+    const view = toView(summary({}, [task({ taskId: 'a#build' })]), SUMMARY_PATH);
+    const posixTask = { ...view.tasks[0], directory: '/repo/packages/a' };
+    const winTask = { ...view.tasks[0], directory: 'C:\\repo\\packages\\a' };
+    expect(pkgFile(posixTask, 'src/index.ts')).toBe('/repo/packages/a/src/index.ts');
+    expect(pkgFile(winTask, 'src/index.ts')).toBe('C:\\repo\\packages\\a\\src\\index.ts');
+  });
+
+  it('sorts, filters, and extracts timed tasks', () => {
+    const v = toView(
+      summary({}, [
+        task({ taskId: 'b#build', hash: 'h-beta', cache: { status: 'HIT' }, execution: { startTime: 2000, endTime: 2050, exitCode: 0 } }),
+        task({ taskId: 'a#test', hash: 'h-alpha', cache: { status: 'MISS' }, execution: { startTime: 1000, endTime: 1500, exitCode: 1 } }),
+        task({ taskId: 'c#lint', hash: 'h-gamma', cache: { status: 'MISS' }, execution: {} }),
+      ]),
+      SUMMARY_PATH,
+    );
+    expect(getTimedTasks(v.tasks).map((t) => t.taskId)).toEqual(['a#test', 'b#build']);
+    expect(sortTasks(v.tasks, 'status', 1).map((t) => t.taskId)).toEqual(['a#test', 'c#lint', 'b#build']);
+    expect(sortTasks(v.tasks, 'duration', -1).map((t) => t.taskId)).toEqual(['a#test', 'b#build', 'c#lint']);
+    expect(filterTasks(v.tasks, 'HIT', '').map((t) => t.taskId)).toEqual(['b#build']);
+    expect(filterTasks(v.tasks, 'ALL', 'h-alpha').map((t) => t.taskId)).toEqual(['a#test']);
+  });
+
+  it('describes task diff change reasons cleanly', () => {
+    const base = summary({ id: 'old' }, [
+      task({ taskId: 'a#build', hash: 'h1', inputs: { 'src/a.ts': '1' } }),
+      task({ taskId: 'b#build', hash: 'h1' }),
+      task({ taskId: 'gone#build' }),
+    ]);
+    const target = summary({ id: 'new' }, [
+      task({
+        taskId: 'a#build',
+        hash: 'h2',
+        inputs: { 'src/a.ts': '2' },
+        environmentVariables: { configured: ['NODE_ENV=abc'], inferred: [], passthrough: null },
+        command: 'echo updated',
+      }),
+      task({ taskId: 'b#build', hash: 'h2' }),
+      task({ taskId: 'new#build' }),
+    ]);
+    const d = diffRuns(base, target);
+    const byId = new Map(d.tasks.map((t) => [t.taskId, describeTaskDiffReasons(t)]));
+    expect(byId.get('a#build')?.map((r) => r.text)).toEqual(['1 input file', '1 env var', 'command']);
+    expect(byId.get('b#build')).toEqual([{ text: 'upstream dependency hash / global hash', muted: true }]);
+    expect(byId.get('new#build')).toEqual([{ text: 'task only in newer run', muted: true }]);
+    expect(byId.get('gone#build')).toEqual([{ text: 'task only in older run', muted: true }]);
   });
 });
