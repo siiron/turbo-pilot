@@ -3,24 +3,28 @@ import fs from 'node:fs';
 import path from 'node:path';
 import type { TurboPilot } from '../../core/context';
 import { config } from '../../core/context';
-import { ROOT_PACKAGE, TurboWorkspace } from '../../core/types';
+import { ROOT_PACKAGE, type TurboWorkspace } from '../../core/types';
+import {
+  packageScriptHoverMarkdown,
+  resolveDocumentLinks,
+  turboRefHoverMarkdown,
+  type LocatedTurboTask,
+} from './languagePresentation';
 import {
   analyzeTurboJson,
-  collectTaskRefs,
   completionCandidates,
-  describeRef,
   findScriptRange,
   findTaskKeyRange,
   getCompletionContext,
-  LangModel,
+  type LangModel,
   parseTaskRef,
   pipelineKeyRange,
   refAtOffset,
   resolveRefTargets,
   scriptAtOffset,
-  Severity,
+  type Severity,
   taskDefinition,
-  TurboFileInfo,
+  type TurboFileInfo,
 } from './turboJsonAnalysis';
 
 const TURBO_SELECTOR: vscode.DocumentSelector = [
@@ -115,21 +119,6 @@ function scriptLocation(packageJsonPath: string, script: string): vscode.Locatio
   if (!text) return undefined;
   const r = findScriptRange(text, script);
   return r ? new vscode.Location(vscode.Uri.file(packageJsonPath), rangeInText(text, r.start, r.end)) : undefined;
-}
-
-function mdEscape(s: string) {
-  return s.replace(/[\\`*_{}[\]()#+\-.!|<>]/g, (c) => `\\${c}`);
-}
-
-function codeSpan(s: string) {
-  const t = s.length > 120 ? s.slice(0, 117) + '…' : s;
-  return '`' + t.replace(/`/g, "'") + '`';
-}
-
-function definitionSummary(def: Record<string, unknown> | undefined): string {
-  if (!def) return '';
-  const json = JSON.stringify(def, null, 2);
-  return '\n\n```json\n' + (json.length > 1200 ? json.slice(0, 1200) + '\n…' : json) + '\n```';
 }
 
 export function register(tc: TurboPilot): void {
@@ -323,29 +312,9 @@ export function register(tc: TurboPilot): void {
         const hit = resolveTurboRefAt(doc, position);
         if (!hit) return undefined;
         const { ws, info, text, ref } = hit;
-        const model = toModel(ws);
         const md = new vscode.MarkdownString(undefined, true);
         md.isTrusted = false;
-        md.appendMarkdown(`**${mdEscape(ref.value)}** — ${describeRef(ref)}\n\n`);
-        if (ref.kind !== 'extends') {
-          const targets = resolveRefTargets(model, ref, info);
-          const parsed = parseTaskRef(ref.value);
-          if (targets.length) {
-            md.appendMarkdown(`${ref.kind === 'key' ? 'Applies to' : 'Targets'} ${targets.length} package${targets.length === 1 ? '' : 's'}:\n\n`);
-            for (const t of targets.slice(0, 15)) {
-              const name = t.pkg.isRoot ? ROOT_PACKAGE : t.pkg.name;
-              md.appendMarkdown(`- \`${name}\`: ${codeSpan(t.command ?? '')}\n`);
-            }
-            if (targets.length > 15) md.appendMarkdown(`- … and ${targets.length - 15} more\n`);
-          } else if (!parsed.legacyEnv) {
-            md.appendMarkdown(`_No package has a \`${parsed.task}\` script._`);
-          }
-          if (ref.kind !== 'key' && info.isRoot) {
-            const key = parsed.pkg !== undefined ? `${parsed.pkg}#${parsed.task}` : parsed.task;
-            const def = taskDefinition(text, key) ?? (parsed.pkg && parsed.pkg !== ROOT_PACKAGE ? taskDefinition(text, parsed.task) : undefined);
-            if (def) md.appendMarkdown(`\n\nturbo.json definition:${definitionSummary(def)}`);
-          }
-        }
+        md.appendMarkdown(turboRefHoverMarkdown(ref, toModel(ws), info, text));
         return new vscode.Hover(md, new vscode.Range(doc.positionAt(ref.start), doc.positionAt(ref.end)));
       },
     }),
@@ -354,26 +323,8 @@ export function register(tc: TurboPilot): void {
         const hit = resolvePackageScriptAt(doc, position);
         if (!hit) return undefined;
         const { ws, script, pkg } = hit;
-        const md = new vscode.MarkdownString();
         const located = locateTurboDefinition(ws, pkg.name, script.name, pkg.turboJsonPath);
-        if (!located.length) {
-          md.appendMarkdown(`**${mdEscape(script.name)}** is not configured in turbo.json.\n\n`);
-          md.appendMarkdown(
-            pkg.isRoot
-              ? `Add a \`"//#${script.name}"\` task to turbo.json to run it with \`turbo run\`.`
-              : `\`turbo run ${script.name}\` will not run this script until a \`"${script.name}"\` task is added to turbo.json.`,
-          );
-        } else {
-          for (const l of located) {
-            const where = path.relative(ws.root, l.file).split(path.sep).join('/') || 'turbo.json';
-            md.appendMarkdown(`**turbo task** \`${l.key}\` in \`${where}\`${definitionSummary(l.definition)}\n\n`);
-          }
-          const dependsOn = (located[0].definition?.dependsOn as string[] | undefined) ?? [];
-          if (dependsOn.length) {
-            md.appendMarkdown('Before it runs:\n\n');
-            for (const dep of dependsOn) md.appendMarkdown(`- \`${dep}\`: ${describeRef({ kind: 'dependsOn', value: dep, start: 0, end: 0 }).replace(/^Must complete first: /, '')}\n`);
-          }
-        }
+        const md = new vscode.MarkdownString(packageScriptHoverMarkdown(script.name, pkg.isRoot, toLocatedTasks(ws.root, located)));
         return new vscode.Hover(md, new vscode.Range(doc.positionAt(script.start), doc.positionAt(script.end)));
       },
     }),
@@ -433,31 +384,31 @@ export function register(tc: TurboPilot): void {
         if (!ws) return [];
         const info = fileInfo(ws, doc.uri.fsPath);
         if (!info) return [];
-        const model = toModel(ws);
-        const links: vscode.DocumentLink[] = [];
-        for (const ref of collectTaskRefs(doc.getText())) {
-          // Only unambiguous refs get a link (one target): "pkg#task" entries and "extends": ["//"].
-          const range = new vscode.Range(doc.positionAt(ref.start + 1), doc.positionAt(ref.end - 1));
-          if (ref.kind === 'extends' && ref.value === ROOT_PACKAGE && !info.isRoot) {
-            const link = new vscode.DocumentLink(range, vscode.Uri.file(ws.turboJsonPath));
-            link.tooltip = 'Open root turbo.json';
-            links.push(link);
-            continue;
-          }
-          if (ref.kind === 'extends' || parseTaskRef(ref.value).pkg === undefined) continue;
-          const [target] = resolveRefTargets(model, ref, info);
-          if (!target) continue;
-          const loc = scriptLocation(target.pkg.packageJsonPath, target.script);
-          if (!loc) continue;
-          const uri = vscode.Uri.file(target.pkg.packageJsonPath).with({ fragment: `L${loc.range.start.line + 1},${loc.range.start.character + 1}` });
-          const link = new vscode.DocumentLink(range, uri);
-          link.tooltip = `Open "${target.script}" script in ${target.pkg.isRoot ? 'root' : target.pkg.name} package.json`;
-          links.push(link);
-        }
-        return links;
+        return resolveDocumentLinks(doc.getText(), toModel(ws), info, ws.turboJsonPath, (pkgJson, script) => {
+          const loc = scriptLocation(pkgJson, script);
+          return loc ? { line: loc.range.start.line, character: loc.range.start.character } : undefined;
+        }).map((desc) => {
+          const range = new vscode.Range(doc.positionAt(desc.start), doc.positionAt(desc.end));
+          const target =
+            desc.line !== undefined && desc.character !== undefined
+              ? vscode.Uri.file(desc.targetPath).with({ fragment: `L${desc.line + 1},${desc.character + 1}` })
+              : vscode.Uri.file(desc.targetPath);
+          const link = new vscode.DocumentLink(range, target);
+          link.tooltip = desc.tooltip;
+          return link;
+        });
       },
     }),
   );
+}
+
+function toLocatedTasks(root: string, located: TurboDefinitionLocation[]): LocatedTurboTask[] {
+  return located.map((l) => ({
+    file: l.file,
+    relativePath: path.relative(root, l.file).split(path.sep).join('/') || 'turbo.json',
+    key: l.key,
+    definition: l.definition,
+  }));
 }
 
 interface TurboDefinitionLocation {
