@@ -1,6 +1,6 @@
 // Filterable, sortable tasks table for the Run Summary webview.
 import { formatDuration as fmtDuration } from '../../features/cache/format';
-import type { RunSummaryInMsg } from '../../features/cache/runSummaryPanel';
+import type { RunSummaryInMsg } from '../../features/cache/runSummaryProtocol';
 import type { RunSummaryView, TaskStatus, TaskView } from '../../features/cache/summary';
 import { executeCommand, h, icon } from '../shared/vscode';
 import { renderDetails } from './details';

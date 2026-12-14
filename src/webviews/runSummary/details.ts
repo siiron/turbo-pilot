@@ -1,5 +1,5 @@
 // Expandable per-task details pane for the Run Summary webview.
-import type { RunSummaryInMsg } from '../../features/cache/runSummaryPanel';
+import type { RunSummaryInMsg } from '../../features/cache/runSummaryProtocol';
 import type { TaskView } from '../../features/cache/summary';
 import { executeCommand, h, icon, openFile } from '../shared/vscode';
 import { pkgFile } from './state';

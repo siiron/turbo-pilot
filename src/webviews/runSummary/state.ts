@@ -1,6 +1,6 @@
 // Pure state, sorting, filtering, and formatting helpers for the Run Summary webview.
 // Free of vscode and DOM imports so unit tests can import it directly.
-import type { RunOption } from '../../features/cache/runSummaryPanel';
+import type { RunOption } from '../../features/cache/runSummaryProtocol';
 import type { RunDiff, RunSummaryView, TaskDiff, TaskStatus, TaskView } from '../../features/cache/summary';
 
 export type SortKey = 'start' | 'taskId' | 'status' | 'duration' | 'exitCode' | 'hash';

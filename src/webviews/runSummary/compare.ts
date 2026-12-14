@@ -1,6 +1,6 @@
 // Run comparison selector and diff table for the Run Summary webview.
 import { formatDuration as fmtDuration } from '../../features/cache/format';
-import type { RunOption } from '../../features/cache/runSummaryPanel';
+import type { RunOption } from '../../features/cache/runSummaryProtocol';
 import type { InputChange, RunDiff, RunSummaryView, TaskDiff } from '../../features/cache/summary';
 import { h, icon } from '../shared/vscode';
 import { describeTaskDiffReasons, type RunSummaryState } from './state';

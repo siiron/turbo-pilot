@@ -1,5 +1,5 @@
 // Run Summary webview entry point: header, KPIs, Gantt timeline, sortable task table, details, run comparison.
-import type { RunSummaryInMsg, RunSummaryOutMsg } from '../../features/cache/runSummaryPanel';
+import type { RunSummaryInMsg, RunSummaryOutMsg } from '../../features/cache/runSummaryProtocol';
 import { h, icon, onMessage, post, ready, vscode } from '../shared/vscode';
 import { renderCompare } from './compare';
 import { renderHeader, renderKpis } from './header';

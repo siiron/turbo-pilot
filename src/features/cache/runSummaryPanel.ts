@@ -2,31 +2,12 @@ import * as vscode from 'vscode';
 import path from 'node:path';
 import type { TurboPilot } from '../../core/context';
 import { TurboWebviewPanel } from '../../core/webviewPanel';
-import { diffRuns, RunDiff, RunSummaryView, timeAgo } from './summary';
-import { LoadedSummary, SummaryStore } from './summaryStore';
 import { splitArgs } from './args';
+import type { RunOption, RunSummaryInMsg, RunSummaryOutMsg } from './runSummaryProtocol';
+import { diffRuns, timeAgo } from './summary';
+import type { LoadedSummary, SummaryStore } from './summaryStore';
 
-export interface RunOption {
-  path: string;
-  id: string;
-  label: string;
-  startTime?: number;
-}
-
-/** Host → webview */
-export type RunSummaryOutMsg =
-  | { type: 'summary'; view: RunSummaryView; others: RunOption[]; defaultCompare?: string }
-  | { type: 'diff'; diff: RunDiff; base: RunOption }
-  | { type: 'diffError'; message: string }
-  | { type: 'error'; message: string };
-
-/** Webview → host */
-export type RunSummaryInMsg =
-  | { type: 'openLog'; taskId: string }
-  | { type: 'compare'; path: string }
-  | { type: 'rerun' }
-  | { type: 'openJson' }
-  | { type: 'revealDir'; taskId: string };
+export type { RunOption, RunSummaryInMsg, RunSummaryOutMsg } from './runSummaryProtocol';
 
 function runOption(s: LoadedSummary): RunOption {
   const v = s.view;
