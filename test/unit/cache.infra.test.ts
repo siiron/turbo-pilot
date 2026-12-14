@@ -6,6 +6,15 @@ import { cacheDirs, clearDir, dirStats } from '../../src/features/cache/localCac
 import { detectRemoteCache, turboConfigDirs, vercelAuthFiles } from '../../src/features/cache/remoteCache';
 import { parseDaemonStatus } from '../../src/features/cache/daemon';
 import { splitArgs, stripTurboPrefix } from '../../src/features/cache/args';
+import {
+  daemonSectionDescription,
+  localSectionDescription,
+  remoteSectionDescription,
+  resolveSummaryPath,
+  resolveTaskLogTarget,
+  taskDescription,
+} from '../../src/features/cache/cacheViewPresentation';
+import type { RemoteCacheStatus } from '../../src/features/cache/remoteCache';
 import { SummaryStore } from '../../src/features/cache/summaryStore';
 
 const SECRET = 'super-secret-token-value';
@@ -138,5 +147,75 @@ describe('argument splitting', () => {
     expect(stripTurboPrefix(['pnpm', 'exec', 'turbo', 'ls'])).toEqual(['ls']);
     expect(stripTurboPrefix(['turbo', 'info'])).toEqual(['info']);
     expect(stripTurboPrefix(['run', 'build'])).toEqual(['run', 'build']);
+  });
+});
+
+describe('cache view presentation helpers', () => {
+  const remote = (over: Partial<RemoteCacheStatus> = {}): RemoteCacheStatus => ({
+    loggedIn: false,
+    linked: false,
+    apiUrl: 'https://vercel.com',
+    apiUrlSource: 'default',
+    selfHosted: false,
+    enabled: true,
+    signature: false,
+    envFlags: [],
+    ...over,
+  });
+
+  it('describes remote, local and daemon section status', () => {
+    expect(remoteSectionDescription(remote({ enabled: false }))).toBe('disabled in turbo.json');
+    expect(remoteSectionDescription(remote({ loggedIn: true, linked: true, teamSlug: 'acme' }))).toBe('connected · acme');
+    expect(remoteSectionDescription(remote({ loggedIn: true, linked: true, selfHosted: true }))).toBe('connected (self-hosted)');
+    expect(remoteSectionDescription(remote({ loggedIn: true }))).toBe('logged in · not linked');
+    expect(remoteSectionDescription(remote({ linked: true }))).toBe('linked · not logged in');
+    expect(remoteSectionDescription(remote())).toBe('not connected');
+
+    expect(localSectionDescription([], true)).toBe('calculating…');
+    expect(
+      localSectionDescription([{ path: '/r/.turbo/cache', kind: 'default', stats: { exists: true, bytes: 1024, entries: 2, files: 2 } }], false),
+    ).toBe('1.0 KB · 2 entries');
+    expect(localSectionDescription([{ path: '/r/.turbo/cache', kind: 'default', stats: { exists: false, bytes: 0, entries: 0, files: 0 } }], false)).toBe('empty');
+
+    expect(daemonSectionDescription(undefined, true)).toBe('checking…');
+    expect(daemonSectionDescription({ running: true }, false)).toBe('running');
+    expect(daemonSectionDescription({ running: false, unknown: true }, false)).toBe('unknown');
+    expect(daemonSectionDescription({ running: false }, false)).toBe('not running');
+  });
+
+  it('formats task descriptions and resolves command arguments', () => {
+    expect(
+      taskDescription({
+        taskId: 'web#build',
+        task: 'build',
+        package: 'web',
+        hash: 'h',
+        status: 'HIT',
+        cacheSource: 'LOCAL',
+        timeSaved: 1500,
+        durationMs: 20,
+        directory: '/r/apps/web',
+        inputs: {},
+        outputs: [],
+        expandedOutputs: [],
+        env: { configured: [], inferred: [], passthrough: [], specified: [] },
+        dependencies: [],
+        dependents: [],
+        definition: {},
+      }),
+    ).toBe('cache hit (local) · 20ms · saved 1.50s');
+
+    expect(resolveSummaryPath('a.json')).toBe('a.json');
+    expect(resolveSummaryPath({ fsPath: 'u.json' })).toBe('u.json');
+    expect(resolveSummaryPath({ kind: 'run', summary: { path: 'r.json' } })).toBe('r.json');
+    expect(resolveSummaryPath({ kind: 'task', summary: { path: 't.json' } })).toBe('t.json');
+    expect(resolveSummaryPath({ path: 'p.json' })).toBe('p.json');
+    expect(resolveSummaryPath(null)).toBeUndefined();
+
+    expect(resolveTaskLogTarget('/abs/log')).toEqual({ logFile: '/abs/log', label: 'log' });
+    expect(resolveTaskLogTarget('web#build', [{ name: 'web', absPath: '/repo/apps/web' }])?.logFile).toMatch(/turbo-build\.log$/);
+    expect(resolveTaskLogTarget({ kind: 'task', task: { taskId: 'web#build', directory: '/repo/apps/web', task: 'build' } })?.label).toBe('web#build');
+    expect(resolveTaskLogTarget({ logFile: '/x.log', taskId: 'web#lint' })).toEqual({ logFile: '/x.log', label: 'web#lint' });
+    expect(resolveTaskLogTarget({ fsPath: '/u.log' })).toEqual({ logFile: '/u.log', label: 'u.log' });
   });
 });

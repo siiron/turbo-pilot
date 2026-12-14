@@ -1,15 +1,15 @@
 import * as vscode from 'vscode';
 import fs from 'node:fs';
-import path from 'node:path';
 import type { TurboPilot } from '../../core/context';
 import { stripAnsi } from '../../core/process';
 import { pickTaskName } from '../../core/args';
-import { CacheNode, CacheTreeProvider } from './cacheTree';
+import { CacheTreeProvider } from './cacheTree';
 import { cacheDirs, clearDir, dirStats } from './localCache';
 import { currentEnv, turboConfigDirs } from './remoteCache';
 import { registerReadonlyDocs, showReadonlyDocument } from './readonlyDocs';
 import { showRunSummaryPanel } from './runSummaryPanel';
-import { formatBytes, taskLogFileName, timeAgo, describeRun } from './summary';
+import { resolveSummaryPath, resolveTaskLogTarget } from './cacheViewPresentation';
+import { formatBytes, timeAgo, describeRun } from './summary';
 import { SummaryStore } from './summaryStore';
 import { waitForRun } from './runWait';
 
@@ -26,7 +26,7 @@ async function readTail(file: string, max: number): Promise<string> {
     await fh.read(buf, 0, max, size - max);
     const text = buf.toString('utf8');
     // Drop the (probably cut) first line.
-    return `… (${formatBytes(size - max)} earlier output omitted)\n` + text.slice(text.indexOf('\n') + 1);
+    return `… (${formatBytes(size - max)} earlier output omitted)\n${text.slice(text.indexOf('\n') + 1)}`;
   } finally {
     await fh.close();
   }
@@ -181,43 +181,18 @@ export function register(tc: TurboPilot): void {
     }),
 
     vscode.commands.registerCommand('turboPilot.showRunSummary', async (arg?: unknown) => {
-      let file: string | undefined;
-      if (typeof arg === 'string') file = arg;
-      else if (arg instanceof vscode.Uri) file = arg.fsPath;
-      else if (arg && typeof arg === 'object' && (arg as CacheNode).kind === 'run') file = (arg as any).summary.path;
-      else if (arg && typeof arg === 'object' && (arg as CacheNode).kind === 'task') file = (arg as any).summary.path;
-      else if (arg && typeof arg === 'object' && typeof (arg as any).path === 'string') file = (arg as any).path;
-      file ??= await pickSummary();
+      const file = resolveSummaryPath(arg) ?? (await pickSummary());
       if (file) await showRunSummaryPanel(tc, store, file);
     }),
 
     vscode.commands.registerCommand('turboPilot.openTaskLog', async (arg?: unknown) => {
       const ws = await tc.workspace.get();
-      let logFile: string | undefined;
-      let label = 'task';
-      const a = arg as any;
-      if (a?.kind === 'task' && a.task?.taskId) {
-        logFile = a.task.logFile ?? path.join(a.task.directory, '.turbo', taskLogFileName(a.task.task));
-        label = a.task.taskId;
-      } else if (a && typeof a === 'object' && (a.logFile || a.directory)) {
-        logFile = a.logFile ?? path.join(a.directory, '.turbo', taskLogFileName(a.task ?? ''));
-        label = a.taskId ?? path.basename(logFile!);
-      } else if (typeof a === 'string' && a.includes('#') && ws) {
-        const idx = a.lastIndexOf('#');
-        const pkg = ws.packages.find((p) => p.name === a.slice(0, idx));
-        if (pkg) logFile = path.join(pkg.absPath, '.turbo', taskLogFileName(a.slice(idx + 1)));
-        label = a;
-      } else if (typeof a === 'string') {
-        logFile = a;
-        label = path.basename(a);
-      } else if (a instanceof vscode.Uri) {
-        logFile = a.fsPath;
-        label = path.basename(a.fsPath);
-      }
-      if (!logFile) {
+      const target = resolveTaskLogTarget(arg, ws?.packages ?? []);
+      if (!target) {
         void vscode.window.showWarningMessage('Turbo Pilot: no task log to open.');
         return;
       }
+      const { logFile, label } = target;
       let text: string;
       try {
         text = await readTail(logFile, MAX_LOG_BYTES);

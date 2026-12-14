@@ -1,6 +1,6 @@
 // Header and KPI summary cards for the Run Summary webview.
 import { formatDuration as fmtDuration } from '../../features/cache/format';
-import type { RunSummaryInMsg } from '../../features/cache/runSummaryPanel';
+import type { RunSummaryInMsg } from '../../features/cache/runSummaryProtocol';
 import type { RunSummaryView } from '../../features/cache/summary';
 import { h, icon } from '../shared/vscode';
 import { fmtTime } from './ui';
