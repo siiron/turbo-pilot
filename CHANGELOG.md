@@ -2,6 +2,13 @@
 
 All notable changes to Turbo Pilot are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-14
+
+Maintenance release focused on internal complexity reduction.
+
+### Changed
+- Further complexity cleanup across cache, generate, taskRunner, migrate, language, help tree, prune, and shared webview DOM helpers — no intentional user-facing behavior changes.
+
 ## [0.1.1] - 2026-12-14
 
 Maintenance and stability release.

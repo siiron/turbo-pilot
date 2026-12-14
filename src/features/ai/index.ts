@@ -52,7 +52,7 @@ export function register(tc: TurboPilot): void {
           const args = [vscode.Uri.joinPath(ctx.extensionUri, 'dist', 'mcp.js').fsPath, '--root', ws.root];
           const turboPath = config('turboPath', '');
           if (turboPath) args.push('--turbo', turboPath);
-          return [new McpStdio('Turbo Pilot', process.execPath, args, { ELECTRON_RUN_AS_NODE: '1' }, '0.1.1')];
+          return [new McpStdio('Turbo Pilot', process.execPath, args, { ELECTRON_RUN_AS_NODE: '1' }, '0.1.2')];
         },
       }),
     );
