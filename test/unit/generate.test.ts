@@ -18,6 +18,18 @@ import {
 } from '../../src/features/generate/genArgs';
 import { generatorScaffold } from '../../src/features/generate/scaffold';
 import type { GeneratorInfo, PromptChoice, PromptInfo } from '../../src/features/generate/types';
+import {
+  answersFor,
+  createGenUiState,
+  inferTypeFromFolder,
+  joinRoot,
+  missingRequiredPrompts,
+  pickDefaultSelection,
+  promptFieldError,
+  relativeTo,
+  WORKSPACE_ID,
+  workspaceErrors,
+} from '../../src/webviews/generate/state';
 
 const fixture = path.resolve(__dirname, '../../fixtures/sample-monorepo');
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tc-gen-'));
@@ -259,4 +271,76 @@ export default function (plop: PlopTypes.NodePlopAPI): void {
     const args = buildCustomArgs(thing, { name: 'Btn', kind: 0, feat: [0, 2], dyn: undefined, maybe: true, n: 5 });
     expect(args.args).toEqual(['gen', 'thing', '--args', 'Btn', 'a', 'lint,test', '_', '_', '5']);
   }, 60_000);
+});
+
+describe('generate webview state helpers', () => {
+  it('infers workspace type from folder and computes relative/joined paths', () => {
+    expect(inferTypeFromFolder('apps/web')).toBe('app');
+    expect(inferTypeFromFolder('app')).toBe('app');
+    expect(inferTypeFromFolder('packages/ui')).toBe('package');
+    expect(inferTypeFromFolder('libs/core')).toBe('package');
+    expect(inferTypeFromFolder('tools/scripts')).toBeUndefined();
+    expect(relativeTo('/repo', '/repo/apps/web')).toBe('apps/web');
+    expect(relativeTo('/repo', '/repo')).toBe('.');
+    expect(relativeTo('', 'apps/web')).toBe('apps/web');
+    expect(joinRoot('C:\\repo', 'apps/web/index.ts')).toBe('C:\\repo\\apps\\web\\index.ts');
+    expect(joinRoot('/repo', 'apps/web/index.ts')).toBe('/repo/apps/web/index.ts');
+  });
+
+  it('validates workspace options and prompt fields', () => {
+    const state = {
+      loading: false,
+      packages: [{ name: 'web', relativePath: 'apps/web', kind: 'app' as const, isRoot: false }],
+      workspaceGlobs: ['apps/*', 'packages/*'],
+    };
+    expect(workspaceErrors({ name: 'web', type: 'app', method: 'empty', destination: 'apps/web' }, state)).toMatchObject({
+      name: 'A package named "web" already exists',
+      destination: 'A package already exists at this location',
+    });
+    expect(workspaceErrors({ name: 'new-pkg', type: 'package', method: 'copy', copySource: 'https://gitlab.com/a/b', destination: 'other/new-pkg' }, state)).toMatchObject({
+      copySource: 'Only GitHub URLs are supported',
+      destinationWarn: expect.stringContaining('Not matched by the workspace globs'),
+    });
+
+    const reqPrompt: PromptInfo = { name: 'component', type: 'input', message: 'Name?' };
+    expect(promptFieldError(reqPrompt, '', false)).toBeUndefined();
+    expect(promptFieldError(reqPrompt, '  ', true)).toBe('This value is required.');
+    expect(promptFieldError(reqPrompt, 'Button', true)).toBeUndefined();
+  });
+
+  it('prefills path prompts from folder, picks default selection, and detects missing required prompts', () => {
+    const gen: GeneratorInfo = {
+      id: '@repo/ui/comp',
+      name: 'comp',
+      runName: 'comp',
+      workspace: '@repo/ui',
+      configPath: '/repo/packages/ui/turbo/generators/config.ts',
+      configRelPath: 'packages/ui/turbo/generators/config.ts',
+      destBasePath: '/repo/packages/ui',
+      prompts: [
+        { name: 'name', type: 'input', message: 'Name' },
+        { name: 'dir', type: 'input', message: 'Dir' },
+      ],
+      dynamicPrompts: false,
+      ambiguous: false,
+    };
+    const uiState = createGenUiState({
+      loading: false,
+      root: '/repo',
+      folder: 'packages/ui/src/buttons',
+      folderPackage: '@repo/ui',
+      packages: [],
+      workspaceGlobs: ['packages/*'],
+      discovery: { configs: [], generators: [gen], errors: [], warnings: [] },
+    });
+    pickDefaultSelection(uiState);
+    expect(uiState.selected).toBe('@repo/ui/comp');
+    const a = answersFor(uiState, gen);
+    expect(a.dir).toBe('src/buttons');
+    expect(missingRequiredPrompts(gen, a).map((p) => p.name)).toEqual(['name']);
+
+    const emptyState = createGenUiState({ loading: false, packages: [], workspaceGlobs: [] });
+    pickDefaultSelection(emptyState);
+    expect(emptyState.selected).toBe(WORKSPACE_ID);
+  });
 });
