@@ -1,12 +1,42 @@
-import * as vscode from 'vscode';
 import path from 'node:path';
-import { config, TurboPilot } from '../../core/context';
-import { ROOT_PACKAGE } from '../../core/types';
+import * as vscode from 'vscode';
+import { config, type TurboPilot } from '../../core/context';
+import type { TurboWorkspace } from '../../core/types';
 import { getPackageTasks } from '../../core/workspaceLoader';
 import { findScriptKeys, findTurboTaskKeys } from './jsonLocator';
+import { type LensCommandSpec, packageScriptLensCommands, turboTaskLensCommands } from './viewPresentation';
 
 const samePath = (a: string, b: string) =>
   process.platform === 'win32' ? path.normalize(a).toLowerCase() === path.normalize(b).toLowerCase() : path.normalize(a) === path.normalize(b);
+
+function toLenses(range: vscode.Range, specs: LensCommandSpec[]): vscode.CodeLens[] {
+  return specs.map((spec) => new vscode.CodeLens(range, spec));
+}
+
+function keyRange(doc: vscode.TextDocument, offset: number, length: number): vscode.Range {
+  return new vscode.Range(doc.positionAt(offset), doc.positionAt(offset + length));
+}
+
+function packageJsonLenses(doc: vscode.TextDocument, ws: TurboWorkspace): vscode.CodeLens[] {
+  const pkg = ws.packages.find((p) => samePath(p.packageJsonPath, doc.uri.fsPath));
+  if (!pkg) return [];
+  const tasks = new Map(getPackageTasks(ws, pkg).map((t) => [t.taskName, t]));
+  const lenses: vscode.CodeLens[] = [];
+  for (const key of findScriptKeys(doc.getText())) {
+    const task = tasks.get(key.name);
+    if (!task) continue;
+    lenses.push(...toLenses(keyRange(doc, key.offset, key.length), packageScriptLensCommands(ws, pkg, key.name, task)));
+  }
+  return lenses;
+}
+
+function turboJsonLenses(doc: vscode.TextDocument, ws: TurboWorkspace): vscode.CodeLens[] {
+  const lenses: vscode.CodeLens[] = [];
+  for (const key of findTurboTaskKeys(doc.getText())) {
+    lenses.push(...toLenses(keyRange(doc, key.offset, key.length), turboTaskLensCommands(ws, key.name)));
+  }
+  return lenses;
+}
 
 /**
  * CodeLens above package.json scripts ("▶ Run (turbo)" · "Run with options…") and root
@@ -31,79 +61,12 @@ export class TurboCodeLensProvider implements vscode.CodeLensProvider, vscode.Di
     const ws = this.tc.workspace.current;
     if (!ws) return [];
     const file = doc.uri.fsPath;
-    const base = path.basename(file);
-
-    if (base === 'package.json') {
-      const pkg = ws.packages.find((p) => samePath(p.packageJsonPath, file));
-      if (!pkg) return [];
-      const tasks = new Map(getPackageTasks(ws, pkg).map((t) => [t.taskName, t]));
-      const lenses: vscode.CodeLens[] = [];
-      for (const key of findScriptKeys(doc.getText())) {
-        const task = tasks.get(key.name);
-        if (!task) continue;
-        const range = new vscode.Range(doc.positionAt(key.offset), doc.positionAt(key.offset + key.length));
-        const id = `${pkg.name}#${key.name}`;
-        if (task.inTurboJson) {
-          lenses.push(
-            new vscode.CodeLens(range, {
-              title: '$(play) Run (turbo)',
-              tooltip: pkg.isRoot ? `turbo run ${id}` : `turbo run ${key.name} --filter=${pkg.name}`,
-              command: 'turboPilot.runPackageTask',
-              arguments: [id],
-            }),
-            new vscode.CodeLens(range, {
-              title: 'Run with options…',
-              tooltip: 'Open the Run Options form for this task',
-              command: 'turboPilot.runPackageTaskWithOptions',
-              arguments: [id],
-            }),
-          );
-          if (!pkg.isRoot) {
-            lenses.push(new vscode.CodeLens(range, { title: 'Task graph', tooltip: `Show the task graph for ${id}`, command: 'turboPilot.showTaskGraphForTask', arguments: [id] }));
-          }
-        } else {
-          lenses.push(
-            new vscode.CodeLens(range, {
-              title: '$(play) Run script',
-              tooltip: `Not defined in turbo.json — runs "${ws.packageManager} run ${key.name}" in ${pkg.relativePath || 'the workspace root'}`,
-              command: 'turboPilot.runPackageTask',
-              arguments: [id],
-            }),
-          );
-        }
-      }
-      return lenses;
-    }
-
-    if (samePath(file, ws.turboJsonPath)) {
-      const lenses: vscode.CodeLens[] = [];
-      for (const key of findTurboTaskKeys(doc.getText())) {
-        const range = new vscode.Range(doc.positionAt(key.offset), doc.positionAt(key.offset + key.length));
-        if (key.name.includes('#')) {
-          const isRoot = key.name.startsWith(`${ROOT_PACKAGE}#`);
-          lenses.push(new vscode.CodeLens(range, { title: '$(play) Run', tooltip: `turbo run ${key.name}`, command: 'turboPilot.runPackageTask', arguments: [key.name] }));
-          lenses.push(new vscode.CodeLens(range, { title: 'Run with options…', command: 'turboPilot.runTaskWithOptions', arguments: [key.name] }));
-          if (!isRoot) lenses.push(new vscode.CodeLens(range, { title: 'Task graph', command: 'turboPilot.showTaskGraphForTask', arguments: [key.name] }));
-        } else {
-          const count = ws.packages.filter((p) => !p.isRoot && key.name in p.scripts).length;
-          lenses.push(
-            new vscode.CodeLens(range, {
-              title: `$(run-all) Run in all packages (${count})`,
-              tooltip: `turbo run ${key.name}`,
-              command: 'turboPilot.runTaskInAllPackages',
-              arguments: [key.name],
-            }),
-            new vscode.CodeLens(range, { title: 'Run with options…', command: 'turboPilot.runTaskWithOptions', arguments: [key.name] }),
-            new vscode.CodeLens(range, { title: 'Task graph', tooltip: `Show the task graph for "${key.name}"`, command: 'turboPilot.showTaskGraphForTask', arguments: [key.name] }),
-          );
-        }
-      }
-      return lenses;
-    }
+    if (path.basename(file) === 'package.json') return packageJsonLenses(doc, ws);
+    if (samePath(file, ws.turboJsonPath)) return turboJsonLenses(doc, ws);
     return [];
   }
 
   dispose() {
-    this.disposables.forEach((d) => d.dispose());
+    for (const d of this.disposables) d.dispose();
   }
 }

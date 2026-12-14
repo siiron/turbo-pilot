@@ -26,6 +26,14 @@ import { findScriptKey, findScriptKeys, findTurboTaskKey, findTurboTaskKeys, off
 import { buildFolderTree, countPackages, findFolder } from '../../src/features/taskRunner/folderTree';
 import { formatDuration, formatRelativeTime } from '../../src/features/taskRunner/format';
 import {
+  formatPackageTooltipMarkdown,
+  formatRunCommandLine,
+  formatRunDescription,
+  formatTaskTooltipParts,
+  packageScriptLensCommands,
+  turboTaskLensCommands,
+} from '../../src/features/taskRunner/viewPresentation';
+import {
   folderRunSpec,
   packageGroupForFolder,
   prefillForPackageTask,
@@ -320,5 +328,86 @@ describe('runOptions webview state helpers', () => {
 
     expect(packageHasAnyTask(['build', 'lint'], ['web#build'])).toBe(true);
     expect(packageHasAnyTask(['lint'], ['build'])).toBe(false);
+  });
+});
+
+describe('taskRunner view presentation helpers', () => {
+  const webPkg = {
+    name: 'web',
+    version: '1.0.0',
+    relativePath: 'apps/web',
+    absPath: '/repo/apps/web',
+    packageJsonPath: '/repo/apps/web/package.json',
+    turboJsonPath: '/repo/apps/web/turbo.json',
+    scripts: { build: 'next build', dev: 'next dev' },
+    dependencies: ['@repo/ui'],
+    allDependencies: { '@repo/ui': '*' },
+    dependents: [],
+    isRoot: false,
+  };
+
+  it('formats package and task tooltip markdown', () => {
+    const buildTask = {
+      taskId: 'web#build',
+      taskName: 'build',
+      packageName: 'web',
+      command: 'next build',
+      inTurboJson: true,
+      definitionKey: 'build',
+      definition: { dependsOn: ['^build'], outputs: ['.next/**'], cache: true, env: ['API_URL'] },
+    };
+    const pkgMd = formatPackageTooltipMarkdown(webPkg, [buildTask]);
+    expect(pkgMd).toContain('**web** `1.0.0`');
+    expect(pkgMd).toContain('package turbo.json');
+    expect(pkgMd).toContain('1 task (1 in turbo.json)');
+    expect(pkgMd).toContain('**Depends on:** `@repo/ui`');
+
+    const parts = formatTaskTooltipParts(webPkg, buildTask, 'pnpm');
+    expect(parts.header).toContain('web#build');
+    expect(parts.command).toBe('next build');
+    expect(parts.body).toContain('| **turbo.json key** | `build` |');
+    expect(parts.body).toContain('| **env** | `API\\_URL` |');
+    expect(parts.body).toContain('turbo run build --filter=web');
+
+    const plainParts = formatTaskTooltipParts(webPkg, { taskId: 'web#format', taskName: 'format', packageName: 'web', inTurboJson: false }, 'pnpm');
+    expect(plainParts.body).toContain('Not defined in turbo.json');
+    expect(plainParts.body).toContain('No `format` script in package.json');
+  });
+
+  it('formats run descriptions and command lines', () => {
+    const now = 100_000;
+    expect(formatRunDescription({ id: '1', label: 'build', cwd: '/repo', status: 'running', startedAt: now - 2500 }, now)).toBe('running · 2.5s');
+    expect(formatRunDescription({ id: '2', label: 'build', cwd: '/repo', status: 'succeeded', startedAt: now - 5000, endedAt: now - 2000 }, now)).toBe('3.0s · just now');
+    expect(formatRunDescription({ id: '3', label: 'test', cwd: '/repo', status: 'failed', exitCode: 1, startedAt: now - 65_000, endedAt: now - 60_000 }, now)).toContain('failed (exit 1) · 5.0s');
+    expect(formatRunDescription({ id: '4', label: 'dev', cwd: '/repo', status: 'stopped', startedAt: now - 5000, endedAt: now - 1000 }, now)).toContain('stopped ·');
+
+    expect(formatRunCommandLine({ id: '1', label: 'build', cwd: '/repo', status: 'running', startedAt: now, turboArgs: ['run', 'build'] })).toBe('turbo run build');
+    expect(formatRunCommandLine({ id: '2', label: 'fmt', cwd: '/repo', status: 'running', startedAt: now, command: { command: 'npm', args: ['run', 'fmt'] } })).toBe('npm run fmt');
+    expect(formatRunCommandLine({ id: '3', label: 'custom', cwd: '/repo', status: 'running', startedAt: now })).toBe('custom');
+  });
+
+  it('builds CodeLens command specs for package.json and turbo.json', () => {
+    const ws = { packageManager: 'npm' as const, packages: [webPkg] };
+    expect(packageScriptLensCommands(ws, webPkg, 'build', { inTurboJson: true }).map((c) => c.command)).toEqual([
+      'turboPilot.runPackageTask',
+      'turboPilot.runPackageTaskWithOptions',
+      'turboPilot.showTaskGraphForTask',
+    ]);
+    expect(packageScriptLensCommands(ws, { name: '//', isRoot: true, relativePath: '' }, 'format', { inTurboJson: true }).map((c) => c.command)).toEqual([
+      'turboPilot.runPackageTask',
+      'turboPilot.runPackageTaskWithOptions',
+    ]);
+    expect(packageScriptLensCommands(ws, webPkg, 'plain', { inTurboJson: false }).map((c) => c.title)).toEqual(['$(play) Run script']);
+
+    expect(turboTaskLensCommands(ws, 'build')[0].title).toBe('$(run-all) Run in all packages (1)');
+    expect(turboTaskLensCommands(ws, 'web#build').map((c) => c.command)).toEqual([
+      'turboPilot.runPackageTask',
+      'turboPilot.runTaskWithOptions',
+      'turboPilot.showTaskGraphForTask',
+    ]);
+    expect(turboTaskLensCommands(ws, '//#format').map((c) => c.command)).toEqual([
+      'turboPilot.runPackageTask',
+      'turboPilot.runTaskWithOptions',
+    ]);
   });
 });
