@@ -69,6 +69,19 @@ describe('answer encoding (node-plop bypass semantics)', () => {
     expect(encodeAnswer({ name: 'n', type: 'input', message: '', conditional: true }, 'x')).toHaveProperty('interactive');
   });
 
+  it('handles edge cases across prompt types', () => {
+    expect(encodeAnswer({ name: 'h', type: 'input', message: '', hidden: true }, 'x')).toEqual({ interactive: 'never asked (`when: false`)' });
+    expect(encodeAnswer({ name: 'n', type: 'number', message: '', default: 7 }, undefined)).toEqual({ token: '7' });
+    expect(encodeAnswer({ name: 'n', type: 'number', message: '' }, '')).toEqual({ interactive: 'no value' });
+    expect(encodeAnswer({ name: 'n', type: 'number', message: '' }, -3)).toEqual({ interactive: 'negative numbers are asked in the terminal' });
+    expect(encodeAnswer({ name: 'l', type: 'list', message: '', dynamicChoices: true }, 0)).toEqual({ interactive: 'choices are computed at runtime' });
+    expect(encodeAnswer({ name: 'l', type: 'list', message: '', choices: ch(['a']) }, 99)).toEqual({ interactive: 'no choice selected' });
+    expect(encodeAnswer({ name: 'c', type: 'checkbox', message: '', dynamicChoices: true }, [0])).toEqual({ interactive: 'choices are computed at runtime' });
+    expect(encodeAnswer({ name: 'c', type: 'checkbox', message: '', choices: ch(['a']) }, [99])).toEqual({ interactive: 'a selected choice cannot be expressed as text' });
+    expect(encodeAnswer({ name: 'e', type: 'editor', message: '' }, 'line1\nline2')).toEqual({ interactive: 'multi-line values are asked in the terminal' });
+    expect(encodeAnswer({ name: 't', type: 'input', message: '' }, '___')).toEqual({ interactive: 'value "_" is reserved by turbo gen' });
+  });
+
   it('avoids ambiguous choice tokens', () => {
     // choices ["1", "0"]: "1" selects choice 0 (by value); every token for choice 1 ("0", "1")
     // matches choice 0 first → must be answered interactively.
@@ -142,6 +155,10 @@ describe('workspace generator helpers', () => {
     expect(suggestDestination(globs, 'app', 'site')).toBe('apps/site');
     expect(suggestDestination(globs, 'app', 'site', 'apps')).toBe('apps/site');
     expect(suggestDestination(globs, 'app', 'site', 'apps/web')).toBe('apps/site');
+    expect(suggestDestination(globs, 'package', '', 'packages\\ui')).toBe('packages/my-package');
+    expect(suggestDestination(['libs/*'], 'package', 'core', 'unmatched/dir')).toBe('libs/core');
+    expect(suggestDestination(['*'], 'app', 'demo', 'existing')).toBe('demo');
+    expect(suggestDestination([], 'app', '')).toBe('apps/my-app');
     expect(matchesWorkspaceGlobs('packages/foo', globs)).toBe(true);
     expect(matchesWorkspaceGlobs('packages/foo/bar', globs)).toBe(false);
     expect(matchesWorkspaceGlobs('libs/x', ['libs/**', '!libs/internal'])).toBe(true);
