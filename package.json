@@ -2,7 +2,7 @@
   "name": "turbo-pilot",
   "displayName": "Turbo Pilot",
   "description": "Visual UI for Turborepo monorepos, inspired by NX Console: run tasks with a flag form, upgrade with codemods, generate code, explore package & task graphs, inspect cache and run summaries.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "preview": true,
   "publisher": "siiron",
   "license": "MIT",

@@ -39,7 +39,7 @@ async function handle(msg: any) {
       return reply(id, {
         protocolVersion: typeof params?.protocolVersion === 'string' ? params.protocolVersion : PROTOCOL_VERSION,
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'turbo-pilot', version: '0.1.0' },
+        serverInfo: { name: 'turbo-pilot', version: '0.1.1' },
         instructions:
           'Tools for understanding and operating a Turborepo monorepo. Start with turbo_workspace, use turbo_package_details / turbo_task_graph before changing turbo.json or package scripts.',
       });
